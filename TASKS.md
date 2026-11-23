@@ -45,6 +45,42 @@ Milestones: **M1** Foundations · **M2** Sync walking skeleton · **M3** Composi
 - Notes: Full-run and single-run results are in `tmp/reviews/T-072.md` ("Outside this task"). The
   frozen-leader spec covers T-071's sync-lock probe (`SyncEngine` in `web-data-access-sync`).
 
+### T-074 — Fix the app bar layout: full search results on phones, space button out of the search field's way
+
+- Milestone: none (user report, 2026-11-23)
+- Area: web
+- Priority: normal
+- Depends on: —
+- Decisions: D25, D29 (this task amends D29's placement; update the Decisions table and §2.7 first)
+- Done when:
+  - **Search results are readable at any width.** At 360 px, searching a long item title (e.g. 80
+    characters) shows the whole title and its "in <list>" line, wrapped onto as many lines as it needs,
+    not cut off with an ellipsis. Today the results panel is only as wide as the field (squeezed
+    between the title, the space button and the sync badge) and `.title`/`.context` force one line.
+  - **Phones (< 600 px) follow the M3 search pattern:** the app bar shows a search icon button; tapping it
+    opens a full-width search view (the bar turns into a field with a back arrow, focused, keyboard up)
+    and the results use the full screen width. Back, Escape or opening a result closes it and returns
+    focus to the search button. Lists and Runs only, as in D25.
+  - **The space button is the app bar's title on phones**, M3 style (like an account/workspace switcher):
+    the space name with a dropdown icon replaces the separate "Lister" brand, so the bar holds
+    title-as-switcher, search icon and sync badge, and nothing is squeezed to a sliver.
+  - **From 600 px the space button no longer pushes the search field sideways:** it moves to the top of
+    the navigation rail (the rail's header slot) or, if that proves too narrow, to the trailing end of the
+    top bar; the search field is centred or leading in the top bar at up to 28 rem (M3 search bar),
+    with the same position on every page whether or not search is shown. No fixed 16 rem placeholder slot.
+  - Nothing in the bar jumps while the deferred parts load (placeholders keep their final size), at 360,
+    600, 840 and 1280 px, in light and dark.
+  - Keyboard and screen readers: search button and space button have accessible names, the search view
+    is announced and traps nothing it shouldn't, long space names still get the truncation tooltip.
+  - Playwright: at 375 px a long item title is found and fully visible in the results (bounding box within
+    the viewport, no ellipsis), and the space menu opens from the title; at 1280 px the search field's
+    left edge is the same with and without the space button loaded. `space-button.spec.ts` and
+    `search.spec.ts` updated.
+- Notes: Current code: `apps/lister-web/src/app/app.html` + `app.scss` (the `.space` slot, 8/16 rem),
+  `apps/lister-web/src/app/space-button/`, `packages/web/feature-search/src/lib/search-field.*`
+  (`mat-autocomplete` has `panelWidth`; `mat-option` content can wrap if the ellipsis rules go).
+  The rail is `web-ui`'s navigation rail. Run the `ui-review` skill on the result.
+
 ## Done
 
 Finished tasks live in [TASKS-done.md](TASKS-done.md), newest first.
