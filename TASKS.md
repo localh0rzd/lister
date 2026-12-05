@@ -81,6 +81,57 @@ Milestones: **M1** Foundations · **M2** Sync walking skeleton · **M3** Composi
   (`mat-autocomplete` has `panelWidth`; `mat-option` content can wrap if the ellipsis rules go).
   The rail is `web-ui`'s navigation rail. Run the `ui-review` skill on the result.
 
+### T-075 — Persistent runs: keep a run and clear its items when everything is checked off
+
+- Milestone: none (user request, 2026-12-05)
+- Area: shared, api, web (full-stack: API worker, then web worker)
+- Priority: normal
+- Depends on: —
+- Decisions: D30 (amends D10; glossary "Persistent run", "Clear"; §2.1 ad-hoc runs, §3 finishing)
+- Done when:
+  - **Making a run persistent:** the New run dialog has a "Keep this run" checkbox, and every run's menu has
+    a "Keep this run" toggle (ad-hoc runs and runs started from a list). It syncs to every member's device.
+  - **Clearing:** checking or skipping the last open item of a persistent run removes all its items at once;
+    the run stays among the active runs, empty, and does not go to the trash. The server does it in the
+    same transaction as the run-item change (same shared rule as finishing), the client optimistically.
+  - The snackbar says "<run> cleared" with **Undo**, which brings every cleared item back as it was and
+    unchecks the item checked last, on every device. Cleared items never appear in Space › Trash.
+  - An item added concurrently (still unchecked when the last check reaches the server) means nothing is cleared.
+  - Turning "Keep this run" off on a run whose items are all checked or skipped finishes it at once (normal D10
+    behaviour, Undo snackbar). A persistent run can be deleted from its menu like any run.
+  - **Runs page:** persistent runs are pinned above the others with an icon (e.g. `repeat`/`push_pin`) and an
+    accessible label; an empty one shows "Nothing here yet" and no progress bar.
+  - Tests: shared rule unit tests (clear vs finish, empty run, concurrent add); integration tests for the
+    new/changed mutations (toggle, clear on last check, undo, rejected for unknown run, membership);
+    Playwright: make an ad-hoc "Groceries" run persistent, add two items, check both → run still listed and
+    empty, Undo brings them back.
+- Notes: Add `persistent` to `runs` (Drizzle migration, `shared/domain` entity, Dexie schema); toggle via
+  `run.update` or a new field on `run.start`. Finishing lives in `packages/shared/domain/src/lib/runs.ts`;
+  Undo can reuse the tombstone + `runItem.restore` path, but the trash query must skip cleared items (mark
+  them, e.g. a cleared-at/clear id, so Undo restores exactly that batch). Purge treats cleared items like
+  other tombstones.
+
+### T-076 — Start page: choose whether the app opens on Lists, Runs or a specific run
+
+- Milestone: none (user request, 2026-12-05)
+- Area: web
+- Priority: normal
+- Depends on: T-075 (so "Groceries" can be a persistent start run; the setting itself works without it)
+- Decisions: D31
+- Done when:
+  - Settings › Appearance has "Start page" with Lists (default), Runs, and a run picker listing the current
+    space's active runs. The choice is remembered on this device only (like the theme) and survives reloads.
+  - Opening the app at `/` (also the installed PWA) goes to the chosen page; a link to any other page
+    still opens that page.
+  - If the chosen run is deleted, finished or not in the current space, the app opens Runs (no error, no
+    flash of Lists first).
+  - Signing out keeps the setting, like other device preferences (§2.3).
+  - Tests: unit tests for the start-page resolver (each option, missing run, other space); Playwright: pick
+    Runs → reload `/` → Runs page; pick a run → reload `/` → that run; delete it → `/` opens Runs.
+- Notes: Today `''` redirects to `lists` in `apps/lister-web/src/app/app.routes.ts`; replace with a
+  `redirectTo` function or guard backed by a small device-preference service (next to `util-theme`, or a new
+  `util-` lib — `module-boundaries`). Check the PWA manifest `start_url` is `/`.
+
 ## Done
 
 Finished tasks live in [TASKS-done.md](TASKS-done.md), newest first.
