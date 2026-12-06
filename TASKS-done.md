@@ -3,6 +3,28 @@
 Tasks closed from [TASKS.md](TASKS.md), newest first. Moved out of TASKS.md on 2026-11-18 so
 the backlog stays short to read.
 
+### T-073 — Make the frozen-leader and trash e2e specs reliable under full-suite load
+
+- Completed: 2026-12-06 — the frozen-leader spec cuts the leader's socket and flushes its IndexedDB writes before freezing it (`openQuietLeader`); trash and runs specs wait for the list on screen before Start run and click (not `check()`) the last box, which leaves the page (`apps/lister-web-e2e/src/frozen-leader.spec.ts`, `trash.spec.ts`, `runs.spec.ts`)
+- Review: Approve with minor fixes; 4 fixed (0 substantive, 4 trivial), 0 skipped, 0 disagreed; re-review rounds: 0
+- Milestone: none (found in the T-072 review, 2026-11-23)
+- Area: web
+- Priority: normal
+- Depends on: —
+- Decisions: —
+- Done when:
+  - `apps/lister-web-e2e/src/frozen-leader.spec.ts` passes reliably in the full e2e run. It failed
+    in 2 of 3 full runs during T-072, in a different test each time ("…loads visible while the
+    leader is frozen…", "a page the user comes back to takes the sync lock from a frozen page"),
+    once with an "Offline" status and once on a missing list link, and passed when run alone.
+  - `apps/lister-web-e2e/src/trash.spec.ts` "finished runs in the trash" (phone and desktop) passes
+    reliably in the full run; it timed out on `locator.check` now and then but passed 12/12 alone.
+  - The cause of each is found and fixed (a race in the test, or a real bug in the app, which then
+    gets a fix and a test of its own), not hidden with retries or longer timeouts.
+  - Three full `npx nx e2e lister-web-e2e` runs in a row pass with no failures in these specs.
+- Notes: Full-run and single-run results are in `tmp/reviews/T-072.md` ("Outside this task"). The
+  frozen-leader spec covers T-071's sync-lock probe (`SyncEngine` in `web-data-access-sync`).
+
 ### T-072 — Show the current space in the app bar
 
 - Completed: 2026-11-23 — the app bar shows the current space as a button with a menu to switch spaces, in a fixed-width slot that ellipsises long names; `CurrentSpace` follows switches made in other tabs (`apps/lister-web/src/app/space-button/`, `app.html`, `web-data-access-local-db`, `space-button.spec.ts` e2e)

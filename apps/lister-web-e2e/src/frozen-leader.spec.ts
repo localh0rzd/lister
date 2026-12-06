@@ -23,7 +23,9 @@ async function openQuietLeader(page: Page) {
   cut = true;
   await Promise.all(sockets.map((socket) => socket.close()));
   await expect(syncStatus(page)).toContainText('Offline');
-  // A write queued before the cut finishes before this one, which touches every store.
+  // A write queued before the cut finishes before this one, which touches every store. The
+  // diagnostic log is left out: reconnect attempts keep writing to it, and nothing in sync waits
+  // for those writes.
   await page.evaluate(async () => {
     for (const { name } of await indexedDB.databases()) {
       if (!name || name === 'lister-diagnostics') continue;

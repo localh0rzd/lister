@@ -111,8 +111,9 @@ for (const [device, viewport] of [
       await openList(page, list);
       await addItem(page, 'Tent');
       await addItem(page, 'Stove');
-      // The field empties before the change is saved; a run started now could miss "Stove" and
-      // finish with the first check.
+      // The field empties once the item is saved, but the list on screen, which Start run copies,
+      // catches up a moment later: a run started now could miss "Stove" and finish with the first
+      // check.
       await expect(itemTitles(page)).toHaveText(['Tent', 'Stove']);
       await page.getByRole('button', { name: 'Start run' }).click();
       const runTitle = (

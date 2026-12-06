@@ -212,6 +212,8 @@ test('two people check items in the same run live, and both see it disappear whe
   await openList(a, list);
   await addItem(a, 'Tent');
   await addItem(a, 'Stove');
+  // Start run copies the list on screen, which catches up with the save a moment later.
+  await expect(itemTitles(a)).toHaveText(['Tent', 'Stove']);
   await a.getByRole('button', { name: 'Start run' }).click();
   const runTitle = (
     await a
