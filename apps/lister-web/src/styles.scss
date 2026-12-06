@@ -43,8 +43,8 @@ body {
 // `.cdk-visually-hidden`: text for screen readers only.
 @include cdk.a11y-visually-hidden();
 
-// A page's h1. On phones the top app bar shows the destination, so the heading is only for
-// screen readers there.
+// A page's h1. On phones the bottom navigation bar marks the destination, so the heading is only
+// for screen readers there.
 .page-title {
   font: var(--mat-sys-headline-small);
   margin: 0 0 16px;
