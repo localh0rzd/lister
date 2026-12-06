@@ -74,6 +74,7 @@ export const runRowSchema = z.object({
   title: z.string().check(z.maxLength(LIMITS.title)),
   sourceListId: z.nullable(idSchema),
   finishedAt: z.nullable(timestampSchema),
+  persistent: z._default(z.boolean(), false),
 }) satisfies z.ZodMiniType<Run>;
 
 export const runItemStateSchema = z.enum(['unchecked', 'checked', 'skipped']);
@@ -90,6 +91,7 @@ export const runItemRowSchema = z.object({
   stateBy: z.nullable(idSchema),
   stateAt: z.nullable(timestampSchema),
   mergedInto: z._default(z.nullable(idSchema), null),
+  clearedBy: z._default(z.nullable(idSchema), null),
 }) satisfies z.ZodMiniType<RunItem>;
 
 /** Changed rows per table. A table the server doesn't send yet is empty. */

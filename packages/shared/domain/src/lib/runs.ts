@@ -89,6 +89,19 @@ export function isRunFinished(
 }
 
 /**
+ * What a change to a run's items does to the run (D10, D30): a persistent run whose items are
+ * all checked or skipped is cleared (its items removed), any other one finishes; otherwise it
+ * is open. An empty run is always open.
+ */
+export function runOutcome(
+  run: { readonly persistent: boolean },
+  items: readonly Pick<RunItem, 'state' | 'deletedAt'>[],
+): 'open' | 'finished' | 'cleared' {
+  if (!isRunFinished(items)) return 'open';
+  return run.persistent ? 'cleared' : 'finished';
+}
+
+/**
  * The item whose check finished a run, which restoring it unchecks (D20): of the live items that
  * are checked or skipped, the one whose state was set last (ties: the later position, then id,
  * so every device picks the same one). `undefined` when nothing is checked.

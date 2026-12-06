@@ -6,6 +6,7 @@ import {
   mergeQuantity,
   mergeRunItem,
   mergeSources,
+  runOutcome,
   sameItemKey,
 } from './runs';
 
@@ -225,5 +226,24 @@ describe('finishedBy (D10)', () => {
       'ben',
     );
     expect(finishedBy({ finishedAt: null, updatedBy: 'ben' }, [])).toBe('ben');
+  });
+});
+
+describe('runOutcome (D10, D30)', () => {
+  const done = { state: 'checked', deletedAt: null } as const;
+  const open = { state: 'unchecked', deletedAt: null } as const;
+  const gone = { state: 'unchecked', deletedAt: 1 } as const;
+
+  it.each([
+    [false, [done, { ...done, state: 'skipped' }], 'finished'],
+    [true, [done, { ...done, state: 'skipped' }], 'cleared'],
+    [true, [done, gone], 'cleared'],
+    [false, [done, open], 'open'],
+    [true, [done, open], 'open'],
+    [false, [], 'open'],
+    [true, [], 'open'],
+    [true, [gone], 'open'],
+  ] as const)('persistent %s, %j: %s', (persistent, items, outcome) => {
+    expect(runOutcome({ persistent }, items)).toBe(outcome);
   });
 });

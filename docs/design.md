@@ -646,6 +646,12 @@ apply the same shared rule for the optimistic UI. Unchecking or adding an item r
 A **persistent** run (D30) never finishes: when the same rule says it would, the server clears its
 items instead (in the same transaction), and the client does the same optimistically; Undo restores
 the cleared items and unchecks the one checked last. Cleared items never show in the trash.
+Data: `runs.persistent` (set by `run.start` and toggled by `run.update`'s patch) and
+`run_items.cleared_by`, the id of the mutation that cleared the item (set with `deleted_at`; the
+trash skips tombstones that have it). `runOutcome()` in `shared/domain` decides open, finished or
+cleared; `run.restoreCleared { runId, clearedBy, itemId }` is Undo: it restores the items marked
+`clearedBy` and unchecks `itemId`. Turning `persistent` off on an all-done run finishes it; turning
+it on clears it. Purge treats cleared items as ordinary tombstones.
 
 ## 4. Architecture
 

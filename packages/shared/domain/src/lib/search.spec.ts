@@ -33,6 +33,7 @@ const run = (id: string, title: string): Run => ({
   title,
   sourceListId: null,
   finishedAt: null,
+  persistent: false,
 });
 
 describe('searchKey', () => {

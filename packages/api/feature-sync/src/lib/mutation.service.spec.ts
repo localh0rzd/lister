@@ -665,6 +665,140 @@ describe('includes', () => {
   });
 });
 
+describe('persistent runs (D30)', () => {
+  const runRow = (id: string) =>
+    database.db.select().from(schema.runs).where(eq(schema.runs.id, id)).get();
+  const runItemRow = (id: string) =>
+    database.db
+      .select()
+      .from(schema.runItems)
+      .where(eq(schema.runItems.id, id))
+      .get();
+
+  function startRun(persistent: boolean, titles = ['Milk', 'Eggs']) {
+    const id = newId();
+    const items = titles.map((title) => ({ id: newId(), title }));
+    push('run.start', { id, title: 'Groceries', items, persistent });
+    return { id, items };
+  }
+  const check = (id: string, state = 'checked') =>
+    push('runItem.setState', { id, state });
+
+  it('starts persistent, and toggles with run.update', () => {
+    const { id } = startRun(true);
+    expect(runRow(id)?.persistent).toBe(true);
+    push('run.update', { id, patch: { persistent: false } });
+    expect(runRow(id)?.persistent).toBe(false);
+    push('run.update', { id, patch: { persistent: true } });
+    expect(runRow(id)?.persistent).toBe(true);
+    expect(startRun(false).id).toBeTruthy();
+  });
+
+  it('clears all items in the transaction of the last check, and returns them for the poke', () => {
+    const { id, items } = startRun(true);
+    expect(check(items[0].id).rows.runItems).toHaveLength(1);
+    now += 1000;
+    const applied = check(items[1].id, 'skipped');
+
+    const [milk, eggs] = items.map((item) => runItemRow(item.id));
+    expect(milk).toMatchObject({ deletedAt: now, state: 'checked' });
+    expect(eggs).toMatchObject({ deletedAt: now, state: 'skipped' });
+    expect(milk?.clearedBy).toBeTruthy();
+    expect(milk?.clearedBy).toBe(eggs?.clearedBy);
+    expect(runRow(id)).toMatchObject({ finishedAt: null, deletedAt: null });
+    expect(applied.rows.runItems.map((row) => row.id).sort()).toEqual(
+      items.map((item) => item.id).sort(),
+    );
+    expect(applied.rows.runs).toEqual([]);
+    // One version for the whole clearing.
+    expect(milk?.version).toBe(eggs?.version);
+    expect(milk?.version).toBe(spaceVersion());
+  });
+
+  it('finishes a normal run and keeps its items', () => {
+    const { id, items } = startRun(false, ['Milk']);
+    check(items[0].id);
+    expect(runRow(id)?.finishedAt).toBe(now);
+    expect(runItemRow(items[0].id)).toMatchObject({
+      deletedAt: null,
+      clearedBy: null,
+    });
+  });
+
+  it('does not clear while an item added meanwhile is open', () => {
+    const { id, items } = startRun(true, ['Milk']);
+    push('run.addItems', { runId: id, items: [{ id: newId(), title: 'Tea' }] });
+    check(items[0].id);
+    expect(runItemRow(items[0].id)?.deletedAt).toBeNull();
+  });
+
+  it('turning "keep" off finishes a run whose items are all done', () => {
+    const { id, items } = startRun(true, ['Milk']);
+    database.db
+      .update(schema.runItems)
+      .set({ state: 'checked' })
+      .where(eq(schema.runItems.id, items[0].id))
+      .run();
+    push('run.update', { id, patch: { persistent: false } });
+    expect(runRow(id)).toMatchObject({ persistent: false, finishedAt: now });
+    expect(runItemRow(items[0].id)?.deletedAt).toBeNull();
+  });
+
+  it('Undo brings the batch back and unchecks the last item; a retry is harmless', () => {
+    const { id, items } = startRun(true);
+    check(items[0].id);
+    check(items[1].id);
+    const clearedBy = runItemRow(items[0].id)?.clearedBy as string;
+    const args = { runId: id, clearedBy, itemId: items[1].id };
+
+    const undone = push('run.restoreCleared', args);
+    expect(undone.result).toMatchObject({ status: 'ack' });
+    expect(runItemRow(items[0].id)).toMatchObject({
+      deletedAt: null,
+      clearedBy: null,
+      state: 'checked',
+    });
+    expect(runItemRow(items[1].id)).toMatchObject({
+      deletedAt: null,
+      clearedBy: null,
+      state: 'unchecked',
+      stateBy: ALICE,
+    });
+    expect(undone.rows.runItems).toHaveLength(2);
+    const version = spaceVersion();
+    push('run.restoreCleared', args);
+    expect(spaceVersion()).toBe(version);
+  });
+
+  it('rejects Undo for an unknown run, a run of another space, and a non-member', () => {
+    const { id, items } = startRun(true, ['Milk']);
+    check(items[0].id);
+    const args = {
+      runId: id,
+      clearedBy: runItemRow(items[0].id)?.clearedBy as string,
+      itemId: items[0].id,
+    };
+
+    expect(
+      push('run.restoreCleared', { ...args, runId: newId() }).result,
+    ).toMatchObject({ status: 'reject', reason: "This run doesn't exist" });
+    expect(
+      push('run.restoreCleared', args, { spaceId: OTHER_SPACE }).result,
+    ).toMatchObject({ status: 'reject', reason: "This run doesn't exist" });
+    const asBen = service.apply(
+      {
+        mutationId: newId(),
+        spaceId: SPACE,
+        name: 'run.restoreCleared',
+        args,
+      } as { mutationId: string },
+      { userId: BEN },
+    );
+    expect(asBen.result).toMatchObject({ status: 'reject' });
+    expect(runItemRow(items[0].id)?.deletedAt).not.toBeNull();
+  });
+});
+
 describe('transactions', () => {
   it('rolls back everything, version included, when a write fails', () => {
     const listId = createList();

@@ -2239,3 +2239,206 @@ describe('include exceptions (D28)', () => {
     expect(s.putBack(s.chair, 11)).toMatchObject({ kind: 'changed' });
   });
 });
+
+describe('persistent runs (D30)', () => {
+  const entry = (title: string) => ({ id: newId(), title });
+
+  function start(titles: string[], persistent = true) {
+    const store = new MemoryRowStore();
+    const runId = newId();
+    const items = titles.map(entry);
+    apply(store, 'run.start', {
+      id: runId,
+      title: 'Groceries',
+      items,
+      persistent,
+    });
+    const check = (id: string, version: number, state = 'checked') =>
+      apply(store, 'runItem.setState', { id, state }, version);
+    const item = (id: string) => store.getRunItem(id);
+    return { store, runId, items, check, item };
+  }
+
+  it('starts persistent or not (default)', () => {
+    const run = start(['A']);
+    expect(run.store.getRun(run.runId)?.persistent).toBe(true);
+    const plain = start(['A'], false);
+    expect(plain.store.getRun(plain.runId)?.persistent).toBe(false);
+  });
+
+  it('clears all items instead of finishing, marked with the mutation id', () => {
+    const run = start(['A', 'B']);
+    const [a, b] = run.items;
+    expect(run.check(a.id, 2)).toMatchObject({ runs: [], runItems: [a.id] });
+    const outcome = run.check(b.id, 3, 'skipped');
+
+    expect(outcome).toMatchObject({
+      kind: 'changed',
+      runs: [],
+      runItems: expect.arrayContaining([a.id, b.id]),
+    });
+    expect(run.store.getRun(run.runId)?.finishedAt).toBeNull();
+    const [one, two] = [run.item(a.id), run.item(b.id)];
+    expect(one).toMatchObject({
+      deletedAt: 3000,
+      state: 'checked',
+      version: 3,
+    });
+    expect(two).toMatchObject({ deletedAt: 3000, state: 'skipped' });
+    expect(one?.clearedBy).toBeTruthy();
+    expect(one?.clearedBy).toBe(two?.clearedBy);
+  });
+
+  it('never clears an empty run, or one with an item still open', () => {
+    const empty = start([]);
+    apply(
+      empty.store,
+      'run.update',
+      { id: empty.runId, patch: { persistent: false } },
+      2,
+    );
+    expect(empty.store.getRun(empty.runId)?.finishedAt).toBeNull();
+
+    const run = start(['A', 'B']);
+    run.check(run.items[0].id, 2);
+    // An item added meanwhile is still open when the last check arrives.
+    apply(
+      run.store,
+      'run.addItems',
+      { runId: run.runId, items: [entry('C')] },
+      3,
+    );
+    run.check(run.items[1].id, 4);
+    expect(
+      [...run.store.runItems.values()].every((i) => i.deletedAt === null),
+    ).toBe(true);
+  });
+
+  it('an item added after the clearing lands in the empty run', () => {
+    const run = start(['A']);
+    run.check(run.items[0].id, 2);
+    apply(
+      run.store,
+      'run.addItems',
+      { runId: run.runId, items: [entry('B')] },
+      3,
+    );
+    const live = [...run.store.runItems.values()].filter(
+      (i) => i.deletedAt === null,
+    );
+    expect(live.map((i) => i.title)).toEqual(['B']);
+  });
+
+  it('a normal run still finishes', () => {
+    const run = start(['A'], false);
+    run.check(run.items[0].id, 2);
+    expect(run.store.getRun(run.runId)?.finishedAt).toBe(2000);
+    expect(run.item(run.items[0].id)?.deletedAt).toBeNull();
+  });
+
+  it('turning "keep" off finishes a run whose items are all done; turning it on clears one', () => {
+    const done = (persistent: boolean) => {
+      const run = start(['A'], persistent);
+      const item = run.item(run.items[0].id);
+      if (!item) throw new Error('no item');
+      // All done without a check going through settling (e.g. toggled concurrently).
+      run.store.putRunItem({ ...item, state: 'checked', stateAt: 500 });
+      return run;
+    };
+    const off = done(true);
+    apply(
+      off.store,
+      'run.update',
+      { id: off.runId, patch: { persistent: false } },
+      2,
+    );
+    expect(off.store.getRun(off.runId)).toMatchObject({
+      persistent: false,
+      finishedAt: 2000,
+    });
+    expect(off.item(off.items[0].id)?.deletedAt).toBeNull();
+
+    const on = done(false);
+    apply(
+      on.store,
+      'run.update',
+      { id: on.runId, patch: { persistent: true } },
+      2,
+    );
+    expect(on.store.getRun(on.runId)?.finishedAt).toBeNull();
+    expect(on.item(on.items[0].id)).toMatchObject({ deletedAt: 2000 });
+  });
+
+  it('Undo brings back exactly the cleared batch and unchecks the last item', () => {
+    const run = start(['A', 'B']);
+    const [a, b] = run.items;
+    run.check(a.id, 2);
+    run.check(b.id, 3);
+    const clearedBy = run.item(a.id)?.clearedBy ?? '';
+
+    const outcome = apply(
+      run.store,
+      'run.restoreCleared',
+      { runId: run.runId, clearedBy, itemId: b.id },
+      4,
+    );
+    expect(outcome).toMatchObject({ kind: 'changed' });
+    expect(run.item(a.id)).toMatchObject({
+      deletedAt: null,
+      clearedBy: null,
+      state: 'checked',
+    });
+    expect(run.item(b.id)).toMatchObject({
+      deletedAt: null,
+      clearedBy: null,
+      state: 'unchecked',
+      stateAt: 4000,
+    });
+    // A retry is harmless.
+    expect(
+      apply(
+        run.store,
+        'run.restoreCleared',
+        { runId: run.runId, clearedBy, itemId: b.id },
+        5,
+      ),
+    ).toEqual({ kind: 'unchanged' });
+  });
+
+  it('Undo leaves items removed by hand and items of an earlier clearing', () => {
+    const run = start(['A', 'B']);
+    const [a, b] = run.items;
+    apply(run.store, 'runItem.remove', { id: a.id }, 2);
+    run.check(b.id, 3); // clears B only
+    const clearedBy = run.item(b.id)?.clearedBy ?? '';
+    expect(run.item(a.id)?.clearedBy).toBeNull();
+    apply(
+      run.store,
+      'run.restoreCleared',
+      { runId: run.runId, clearedBy, itemId: b.id },
+      4,
+    );
+    expect(run.item(a.id)?.deletedAt).toBe(2000);
+    expect(run.item(b.id)?.deletedAt).toBeNull();
+  });
+
+  it('Undo is rejected for an unknown run, another space, or an item of another run', () => {
+    const run = start(['A']);
+    run.check(run.items[0].id, 2);
+    const clearedBy = run.item(run.items[0].id)?.clearedBy ?? '';
+    const args = { runId: run.runId, clearedBy, itemId: run.items[0].id };
+
+    expect(
+      apply(run.store, 'run.restoreCleared', { ...args, runId: newId() }, 3),
+    ).toMatchObject({ kind: 'rejected' });
+    expect(
+      apply(run.store, 'run.restoreCleared', { ...args, itemId: newId() }, 3),
+    ).toMatchObject({ kind: 'rejected' });
+    const stored = run.store.getRun(run.runId);
+    if (!stored) throw new Error('no run');
+    run.store.putRun({ ...stored, spaceId: newId() });
+    expect(apply(run.store, 'run.restoreCleared', args, 3)).toMatchObject({
+      kind: 'rejected',
+    });
+  });
+});

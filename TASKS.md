@@ -23,8 +23,6 @@ Milestones: **M1** Foundations · **M2** Sync walking skeleton · **M3** Composi
 
 ## In progress
 
-## Backlog
-
 ### T-075 — Persistent runs: keep a run and clear its items when everything is checked off
 
 - Milestone: none (user request, 2026-12-05)
@@ -54,6 +52,8 @@ Milestones: **M1** Foundations · **M2** Sync walking skeleton · **M3** Composi
   Undo can reuse the tombstone + `runItem.restore` path, but the trash query must skip cleared items (mark
   them, e.g. a cleared-at/clear id, so Undo restores exactly that batch). Purge treats cleared items like
   other tombstones.
+
+## Backlog
 
 ### T-076 — Start page: choose whether the app opens on Lists, Runs or a specific run
 

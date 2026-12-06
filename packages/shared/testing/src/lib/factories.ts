@@ -155,6 +155,7 @@ export function makeRun(overrides: Partial<Run> = {}): Run {
     title: 'Weekend trip',
     sourceListId: null,
     finishedAt: null,
+    persistent: false,
     ...overrides,
   };
 }
@@ -172,6 +173,7 @@ export function makeRunItem(overrides: Partial<RunItem> = {}): RunItem {
     stateBy: null,
     stateAt: null,
     mergedInto: null,
+    clearedBy: null,
     ...overrides,
   };
 }

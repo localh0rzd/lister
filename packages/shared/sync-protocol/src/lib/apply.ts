@@ -5,7 +5,7 @@ import {
   type List,
   type Run,
   type RunItem,
-  isRunFinished,
+  runOutcome,
   lastCheckedItem,
   mergeRunItem,
   positionBetween,
@@ -77,6 +77,19 @@ export const changed = (rows: Partial<ChangedRows>): ApplyOutcome => ({
   runItems: [],
   ...rows,
 });
+
+/** A `changed` outcome of `rows` plus what settling the run changed (ids merged, each once). */
+const changedWith = (
+  rows: Partial<ChangedRows>,
+  settled: Partial<ChangedRows>,
+): ApplyOutcome =>
+  changed({
+    ...rows,
+    runs: [...new Set([...(rows.runs ?? []), ...(settled.runs ?? [])])],
+    runItems: [
+      ...new Set([...(rows.runItems ?? []), ...(settled.runItems ?? [])]),
+    ],
+  });
 
 const unchanged: ApplyOutcome = { kind: 'unchanged' };
 const reject = (reason: string): ApplyOutcome => ({ kind: 'rejected', reason });
@@ -282,6 +295,7 @@ export function applyMutation(
         stateAt: alias?.stateAt ?? null,
         deletedAt: alias?.deletedAt ?? ctx.now,
         mergedInto: into.id,
+        clearedBy: null,
       });
       written.push(incoming.id);
     }
@@ -341,6 +355,7 @@ export function applyMutation(
         stateBy: null,
         stateAt: null,
         mergedInto: null,
+        clearedBy: null,
       };
       store.putRunItem(item);
       byKey.set(key, item);
@@ -353,13 +368,33 @@ export function applyMutation(
    * After any change to a run's items: the run is finished while every item is checked or
    * skipped (D10). Returns the run's id when that changed (its row was written).
    */
-  const settle = (runId: string): string[] => {
+  const settle = (runId: string): Partial<ChangedRows> => {
     const run = runHere(runId);
-    if (!run) return [];
-    const finished = isRunFinished(runItemsOf(runId));
-    if (finished === (run.finishedAt !== null)) return [];
+    if (!run) return {};
+    const items = runItemsOf(runId);
+    const outcome = runOutcome(run, items);
+    if (outcome === 'cleared') {
+      // D30: all live items go in this transaction, marked with this mutation's id.
+      const cleared = items.filter((item) => item.deletedAt === null);
+      for (const item of cleared) {
+        store.putRunItem({
+          ...item,
+          deletedAt: ctx.now,
+          clearedBy: mutation.mutationId,
+          ...stamp,
+        });
+      }
+      const reopened = run.finishedAt !== null;
+      if (reopened) store.putRun({ ...run, finishedAt: null, ...stamp });
+      return {
+        runs: reopened ? [run.id] : [],
+        runItems: cleared.map((item) => item.id),
+      };
+    }
+    const finished = outcome === 'finished';
+    if (finished === (run.finishedAt !== null)) return {};
     store.putRun({ ...run, finishedAt: finished ? ctx.now : null, ...stamp });
-    return [run.id];
+    return { runs: [run.id] };
   };
 
   /** A run item that may be changed: it exists here and isn't removed. */
@@ -371,7 +406,7 @@ export function applyMutation(
   };
   const updateRunItem = (item: RunItem, change: Partial<RunItem>) => {
     store.putRunItem({ ...item, ...change, ...stamp });
-    return changed({ runItems: [item.id], runs: settle(item.runId) });
+    return changedWith({ runItems: [item.id] }, settle(item.runId));
   };
 
   switch (mutation.name) {
@@ -716,6 +751,7 @@ export function applyMutation(
         title: args.title,
         sourceListId: args.sourceListId,
         finishedAt: null,
+        persistent: args.persistent,
       });
       return changed({ runs: [args.id], runItems: enter(args.id, args.items) });
     }
@@ -723,7 +759,35 @@ export function applyMutation(
       const run = runHere(mutation.args.id);
       if (!run) return reject(RUN_MISSING);
       store.putRun({ ...run, ...definedFields(mutation.args.patch), ...stamp });
-      return changed({ runs: [run.id] });
+      // Turning "keep" off can finish the run, and on can clear it (D30).
+      return changedWith({ runs: [run.id] }, settle(run.id));
+    }
+    case 'run.restoreCleared': {
+      const args = mutation.args;
+      const run = runHere(args.runId);
+      if (!run || run.deletedAt !== null) return reject(RUN_MISSING);
+      const last = runItemHere(args.itemId);
+      if (last?.runId !== run.id) return reject(RUN_ITEM_MISSING);
+      // Exactly the batch this mutation's id marks, as it was; the last check is undone.
+      const batch = runItemsOf(run.id).filter(
+        (item) => item.deletedAt !== null && item.clearedBy === args.clearedBy,
+      );
+      if (batch.length === 0) return unchanged; // already restored: a retry is harmless
+      for (const item of batch) {
+        store.putRunItem({
+          ...item,
+          deletedAt: null,
+          clearedBy: null,
+          ...(item.id === last.id
+            ? { state: 'unchecked', stateBy: ctx.userId, stateAt: ctx.now }
+            : {}),
+          ...stamp,
+        });
+      }
+      return changedWith(
+        { runItems: batch.map((item) => item.id) },
+        settle(run.id),
+      );
     }
     case 'run.restore': {
       const run = runHere(mutation.args.id);
@@ -750,9 +814,12 @@ export function applyMutation(
       }
       const runItems = enter(run.id, args.items);
       // Adding items reopens a finished run.
-      const runs = settle(run.id);
-      if (runItems.length === 0 && runs.length === 0) return unchanged;
-      return changed({ runItems, runs });
+      const outcome = changedWith({ runItems }, settle(run.id));
+      return outcome.kind === 'changed' &&
+        outcome.runItems.length === 0 &&
+        outcome.runs.length === 0
+        ? unchanged
+        : outcome;
     }
     case 'run.saveAsList': {
       const args = mutation.args;
@@ -854,9 +921,9 @@ export function applyMutation(
       );
       if (same) {
         const { written } = mergeInto(same, item);
-        return changed({ runItems: written, runs: settle(item.runId) });
+        return changedWith({ runItems: written }, settle(item.runId));
       }
-      return updateRunItem(item, { deletedAt: null });
+      return updateRunItem(item, { deletedAt: null, clearedBy: null });
     }
     case 'runItem.setState': {
       const item = liveRunItem(mutation.args.id);

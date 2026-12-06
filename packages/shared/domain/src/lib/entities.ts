@@ -84,6 +84,8 @@ export interface Run extends SyncMetadata {
   /** The list it was started from; `null` for an ad-hoc run. */
   readonly sourceListId: Id | null;
   readonly finishedAt: Timestamp | null;
+  /** Kept (D30): cleared instead of finished when everything is checked or skipped. */
+  readonly persistent: boolean;
 }
 
 export type RunItemState = 'unchecked' | 'checked' | 'skipped';
@@ -108,4 +110,9 @@ export interface RunItem extends SyncMetadata {
    * alias, so changes to it (e.g. a check made offline) apply to the item it became part of.
    */
   readonly mergedInto: Id | null;
+  /**
+   * Set together with `deletedAt` when a persistent run was cleared (D30): the id of the mutation
+   * that cleared it, so the trash skips the item and Undo restores exactly that batch.
+   */
+  readonly clearedBy: Id | null;
 }

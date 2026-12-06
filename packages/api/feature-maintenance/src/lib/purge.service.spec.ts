@@ -225,6 +225,27 @@ describe('PurgeService', () => {
     expect(ids(schema.runItems)).toHaveLength(1);
   });
 
+  it('purges cleared items of a persistent run like other tombstones (D30)', () => {
+    const kept = run(null);
+    const cleared = (deletedAt: number) =>
+      database.db
+        .insert(schema.runItems)
+        .values({
+          ...base(deletedAt),
+          runId: kept,
+          title: 'RI',
+          position: 'a0',
+          clearedBy: newId(),
+        })
+        .run();
+    cleared(OLD);
+    cleared(RECENT);
+
+    expect(service.purge(NOW)).toBe(1);
+    expect(ids(schema.runs)).toEqual([kept]);
+    expect(ids(schema.runItems)).toHaveLength(1);
+  });
+
   it('removes runs deleted more than 30 days ago', () => {
     run(null, OLD);
     expect(service.purge(NOW)).toBe(1);

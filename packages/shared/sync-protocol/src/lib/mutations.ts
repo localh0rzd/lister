@@ -209,10 +209,22 @@ export const mutationArgs = {
       z.array(newRunItem).check(z.maxLength(MAX_RUN_ITEMS)),
       [],
     ),
+    /** "Keep this run" (D30). */
+    persistent: z._default(z.boolean(), false),
   }),
+  /** `persistent` is the "Keep this run" toggle (D30). */
   'run.update': z.strictObject({
     id: idSchema,
-    patch: patch({ title: titleSchema }),
+    patch: patch({ title: titleSchema, persistent: z.boolean() }),
+  }),
+  /**
+   * Undo of a persistent run's clearing (D30): brings back the items cleared by the mutation
+   * `clearedBy` (their `clearedBy` marker) and unchecks `itemId`, the one checked last.
+   */
+  'run.restoreCleared': z.strictObject({
+    runId: idSchema,
+    clearedBy: idSchema,
+    itemId: idSchema,
   }),
   /**
    * Restores a finished run from the trash (D20): the item checked last is unchecked, which
@@ -317,6 +329,7 @@ export const mutationSchema = z.discriminatedUnion('name', [
   mutationOf('run.start'),
   mutationOf('run.update'),
   mutationOf('run.restore'),
+  mutationOf('run.restoreCleared'),
   mutationOf('run.addItems'),
   mutationOf('run.saveAsList'),
   mutationOf('run.sortItems'),

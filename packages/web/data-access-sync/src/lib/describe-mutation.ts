@@ -78,6 +78,8 @@ export async function describeMutation(
       return `Start run ${quote(str('title'))}`;
     case 'run.update':
       return `Rename run ${quote(await titles.run(id))}`;
+    case 'run.restoreCleared':
+      return `Undo clearing run ${quote(await titles.run(str('runId') ?? ''))}`;
     case 'run.restore':
       return `Restore run ${quote(await titles.run(id))}`;
     case 'run.addItems':

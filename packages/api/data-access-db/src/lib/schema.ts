@@ -236,6 +236,10 @@ export const runs = sqliteTable(
     // No foreign key: the source list may be purged while the run lives on.
     sourceListId: text('source_list_id'),
     finishedAt: integer('finished_at'),
+    /** A persistent run is cleared instead of finished (D30). */
+    persistent: integer('persistent', { mode: 'boolean' })
+      .notNull()
+      .default(false),
   },
   (table) => [index('runs_space_version').on(table.spaceId, table.version)],
 );
@@ -264,6 +268,8 @@ export const runItems = sqliteTable(
     stateAt: integer('state_at'),
     /** An alias: this id merged into that item when it entered the run (D16). */
     mergedInto: text('merged_into'),
+    /** Set with `deletedAt` when a persistent run was cleared: the clearing mutation's id (D30). */
+    clearedBy: text('cleared_by'),
   },
   (table) => [
     index('run_items_space_version').on(table.spaceId, table.version),

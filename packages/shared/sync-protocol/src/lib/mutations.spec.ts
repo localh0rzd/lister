@@ -37,7 +37,14 @@ describe('mutationSchema', () => {
           items: [{ id: newId(), title: 'Tent', sources: [newId()] }],
         },
       },
-      { name: 'run.update', args: { id, patch: { title: 'Alps 2027' } } },
+      {
+        name: 'run.update',
+        args: { id, patch: { title: 'Alps 2027', persistent: true } },
+      },
+      {
+        name: 'run.restoreCleared',
+        args: { runId: id, clearedBy: newId(), itemId: newId() },
+      },
       { name: 'run.restore', args: { id } },
       {
         name: 'run.addItems',
