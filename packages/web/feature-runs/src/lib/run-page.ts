@@ -135,6 +135,8 @@ export class RunPage {
 
   /** Set when a change made here finishes the run: its own notice (with Undo) says so. */
   private finishedHere = false;
+  /** Set when "Delete run" here deleted the run: its own notice (with Undo) says so (D32). */
+  private deletedHere = false;
 
   /**
    * States set here that the local data may not show yet (item id → from, to, the item's
@@ -170,8 +172,9 @@ export class RunPage {
       return { kind: 'error' as const };
     if (run.status === 'loading' || items.status === 'loading')
       return { kind: 'loading' as const };
-    if (!run.value || run.value.deletedAt !== null)
-      return { kind: 'missing' as const };
+    if (!run.value) return { kind: 'missing' as const };
+    if (run.value.deletedAt !== null)
+      return { kind: 'deleted' as const, run: run.value };
     if (run.value.finishedAt !== null)
       return { kind: 'finished' as const, run: run.value };
     // The header shows the source list's avatar: wait for it, so the title doesn't jump.
@@ -243,6 +246,12 @@ export class RunPage {
       if (view.kind === 'finished') {
         if (!this.finishedHere)
           this.changes.tell(`“${view.run.title}” is finished`);
+        void this.router.navigate(['/runs']);
+      }
+      // Deleted, here or by someone else: it leaves the runs (D32); only its Undo brings it back.
+      if (view.kind === 'deleted') {
+        if (!this.deletedHere)
+          this.changes.tell(`“${view.run.title}” was deleted`);
         void this.router.navigate(['/runs']);
       }
     });
@@ -731,6 +740,7 @@ export class RunPage {
     const view = this.view();
     if (view.kind !== 'ready') return;
     const { id, title } = view.run;
+    this.deletedHere = true;
     // `withUndo` resolves once the notice is gone: leave the page meanwhile, not after.
     const deleted = this.changes.withUndo(
       { name: 'run.delete', args: { id } },

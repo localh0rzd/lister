@@ -254,9 +254,10 @@ test('delete a run from its menu: gone on a second device, Undo brings it back',
   await addItem(a, 'Tent');
   await synced(a);
 
+  // The second device has the run open: it is told, and goes back to Runs.
   const b = await otherDevice(browser);
-  await b.goto('/runs');
-  await expect(runLink(b, title)).toBeVisible();
+  await b.goto(new URL(a.url()).pathname);
+  await expect(b.getByRole('heading', { name: title })).toBeVisible();
 
   await test.step('Delete run opens Runs and the run is gone on both devices', async () => {
     await a.getByRole('button', { name: 'More for this run' }).click();
@@ -264,6 +265,8 @@ test('delete a run from its menu: gone on a second device, Undo brings it back',
     await expect(a).toHaveURL(/\/runs$/);
     await expect(a.getByText(`Deleted “${title}”`)).toBeVisible();
     await expect(runLink(a, title)).toHaveCount(0);
+    await expect(b.getByText(`“${title}” was deleted`)).toBeVisible();
+    await expect(b).toHaveURL(/\/runs$/);
     await expect(runLink(b, title)).toHaveCount(0);
   });
 

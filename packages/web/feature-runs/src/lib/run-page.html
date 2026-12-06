@@ -4,7 +4,7 @@
 </a>
 
 @let v = view();
-@if (v.kind === 'loading' || v.kind === 'finished') {
+@if (v.kind === 'loading' || v.kind === 'finished' || v.kind === 'deleted') {
   <lister-loading-hint />
 } @else if (v.kind === 'error') {
   <p class="hint" role="alert">

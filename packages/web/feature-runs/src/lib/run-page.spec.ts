@@ -798,6 +798,10 @@ describe('RunPage', () => {
         args: { id: alps.id },
       });
       expect(page.navigate).toHaveBeenCalledWith(['/runs']);
+      // Its own notice says so: no second one about someone deleting it.
+      expect(notify).not.toHaveBeenCalledWith(
+        expect.objectContaining({ message: '“Alps” was deleted' }),
+      );
     });
 
     it('is there for a run that is not kept, too', async () => {
@@ -810,6 +814,20 @@ describe('RunPage', () => {
         expect(requests[0]).toMatchObject({ name: 'run.delete' }),
       );
     });
+  });
+
+  it('says so and goes back to the Runs page when someone else deletes the run (D32)', async () => {
+    await db.runItems.put(runItem('Tent', 'a0'));
+    const page = await render();
+    await db.runs.put({ ...alps, deletedAt: 5 });
+
+    await page.settle(() =>
+      expect(page.navigate).toHaveBeenCalledWith(['/runs']),
+    );
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({ message: '“Alps” was deleted' }),
+    );
+    expect(page.element.textContent).not.toContain('Run not found');
   });
 
   it('goes back to the Runs page once the run is finished, also by someone else', async () => {
