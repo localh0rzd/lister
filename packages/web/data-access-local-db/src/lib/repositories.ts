@@ -383,22 +383,6 @@ export class Repositories {
     });
   }
 
-  /**
-   * The mutation that last cleared a persistent run's items (D30), for Undo: the `clearedBy` of
-   * the most recently removed cleared item. `undefined` when nothing of the run is cleared.
-   */
-  async lastClearOfRun(runId: string): Promise<string | undefined> {
-    const items = await this.db.runItems.where('runId').equals(runId).toArray();
-    let last: RunItem | undefined;
-    for (const item of items)
-      if (
-        item.clearedBy &&
-        (!last || (item.deletedAt ?? 0) > (last.deletedAt ?? 0))
-      )
-        last = item;
-    return last?.clearedBy ?? undefined;
-  }
-
   /** One run item by id, removed or not (`undefined` if it doesn't exist here). */
   runItem(
     id: () => string | undefined,

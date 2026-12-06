@@ -5,8 +5,12 @@ import { Notifier } from '@lister/web/util-notify';
 import { SpaceChanges } from './space-changes';
 import { SyncEngine } from './sync-engine';
 
-function setup(spaceId: string | undefined, result = { ok: true } as const) {
-  const mutate = vi.fn(async () => result as { ok: boolean; reason?: string });
+function setup(spaceId: string | undefined) {
+  const mutate = vi.fn(
+    async (): Promise<
+      { ok: true; mutationId: string } | { ok: false; reason: string }
+    > => ({ ok: true, mutationId: 'm-1' }),
+  );
   const notify = vi.fn(async () => 'dismissed' as const);
   TestBed.configureTestingModule({
     providers: [
@@ -57,7 +61,7 @@ describe('SpaceChanges', () => {
 
   it('says whether the change with Undo was applied', async () => {
     const { changes, mutate, notify } = setup('space-1');
-    mutate.mockResolvedValueOnce({ ok: false, reason: 'Nope' } as never);
+    mutate.mockResolvedValueOnce({ ok: false, reason: 'Nope' });
     expect(
       await changes.withUndo(
         { name: 'item.delete', args: { id: 'i1' } },
@@ -103,6 +107,19 @@ describe('SpaceChanges', () => {
       ],
     );
     expect(mutate).toHaveBeenCalledTimes(3);
+  });
+
+  it("gives the undo function the change's own mutation id", async () => {
+    const { changes, mutate, notify } = setup('space-1');
+    mutate.mockResolvedValueOnce({ ok: true, mutationId: 'clear-7' });
+    notify.mockResolvedValueOnce('action' as never);
+    const undo = vi.fn(() => []);
+    await changes.withUndo(
+      { name: 'runItem.setState', args: { id: 'i1', state: 'checked' } },
+      'Cleared',
+      undo,
+    );
+    expect(undo).toHaveBeenCalledWith('clear-7');
   });
 
   it('does not work out the undo changes when Undo is not tapped', async () => {

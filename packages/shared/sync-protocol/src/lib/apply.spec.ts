@@ -2336,7 +2336,7 @@ describe('persistent runs (D30)', () => {
     expect(run.item(run.items[0].id)?.deletedAt).toBeNull();
   });
 
-  it('turning "keep" off finishes a run whose items are all done; turning it on clears one', () => {
+  it('turning "keep" off finishes a run whose items are all done; turning it on changes nothing else', () => {
     const done = (persistent: boolean) => {
       const run = start(['A'], persistent);
       const item = run.item(run.items[0].id);
@@ -2365,8 +2365,28 @@ describe('persistent runs (D30)', () => {
       { id: on.runId, patch: { persistent: true } },
       2,
     );
-    expect(on.store.getRun(on.runId)?.finishedAt).toBeNull();
-    expect(on.item(on.items[0].id)).toMatchObject({ deletedAt: 2000 });
+    expect(on.item(on.items[0].id)).toMatchObject({
+      deletedAt: null,
+      clearedBy: null,
+    });
+
+    // A run finished on another device meanwhile stays in the trash, with its items.
+    const finished = start(['A'], false);
+    finished.check(finished.items[0].id, 2);
+    expect(finished.store.getRun(finished.runId)?.finishedAt).toBe(2000);
+    expect(
+      apply(
+        finished.store,
+        'run.update',
+        { id: finished.runId, patch: { persistent: true } },
+        3,
+      ),
+    ).toMatchObject({ kind: 'changed', runs: [finished.runId], runItems: [] });
+    expect(finished.store.getRun(finished.runId)).toMatchObject({
+      persistent: true,
+      finishedAt: 2000,
+    });
+    expect(finished.item(finished.items[0].id)?.deletedAt).toBeNull();
   });
 
   it('Undo brings back exactly the cleared batch and unchecks the last item', () => {
@@ -2401,6 +2421,43 @@ describe('persistent runs (D30)', () => {
         'run.restoreCleared',
         { runId: run.runId, clearedBy, itemId: b.id },
         5,
+      ),
+    ).toEqual({ kind: 'unchanged' });
+  });
+
+  it('Undo merges a cleared item into an identical one added since (D16)', () => {
+    const run = start(['Milk', 'Bread']);
+    const [milk, bread] = run.items;
+    run.check(milk.id, 2);
+    run.check(bread.id, 3);
+    const clearedBy = run.item(milk.id)?.clearedBy ?? '';
+    const again = { id: newId(), title: 'milk' };
+    apply(run.store, 'run.addItems', { runId: run.runId, items: [again] }, 4);
+
+    apply(
+      run.store,
+      'run.restoreCleared',
+      { runId: run.runId, clearedBy, itemId: bread.id },
+      5,
+    );
+    const live = run.store
+      .runItemsOf(run.runId)
+      .filter((item) => item.deletedAt === null);
+    expect(live.map((item) => item.id).sort()).toEqual(
+      [again.id, bread.id].sort(),
+    );
+    expect(run.item(milk.id)).toMatchObject({
+      mergedInto: again.id,
+      clearedBy: null,
+    });
+    expect(run.item(bread.id)).toMatchObject({ state: 'unchecked' });
+    // A retry is harmless.
+    expect(
+      apply(
+        run.store,
+        'run.restoreCleared',
+        { runId: run.runId, clearedBy, itemId: bread.id },
+        6,
       ),
     ).toEqual({ kind: 'unchanged' });
   });

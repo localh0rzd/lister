@@ -448,7 +448,7 @@ async function createList(title = 'Camping') {
       name: 'list.create',
       args: { id, title },
     }),
-  ).toEqual({ ok: true });
+  ).toEqual({ ok: true, mutationId: expect.any(String) });
   return id;
 }
 
@@ -947,7 +947,10 @@ describe('SyncEngine', () => {
       const camping = await createList('Camping');
       const create = include(trip, camping);
 
-      expect(await engine.mutate(create)).toEqual({ ok: true });
+      expect(await engine.mutate(create)).toEqual({
+        ok: true,
+        mutationId: expect.any(String),
+      });
       expect(await db.includes.get(create.args.id)).toMatchObject({
         parentListId: trip,
         childListId: camping,
@@ -962,7 +965,7 @@ describe('SyncEngine', () => {
           name: 'include.delete',
           args: { id: create.args.id },
         }),
-      ).toEqual({ ok: true });
+      ).toEqual({ ok: true, mutationId: expect.any(String) });
       expect(await db.includes.get(create.args.id)).toMatchObject({
         deletedAt: expect.any(Number),
       });
@@ -1046,7 +1049,7 @@ describe('SyncEngine', () => {
               targetId: tent,
             },
           }),
-        ).toEqual({ ok: true });
+        ).toEqual({ ok: true, mutationId: expect.any(String) });
         expect(await db.includeExceptions.get(id)).toMatchObject({
           includeId: link.args.id,
           targetId: tent,
@@ -1062,7 +1065,7 @@ describe('SyncEngine', () => {
             name: 'include.removeException',
             args: { includeId: link.args.id, targetId: tent },
           }),
-        ).toEqual({ ok: true });
+        ).toEqual({ ok: true, mutationId: expect.any(String) });
         expect(await db.includeExceptions.get(id)).toMatchObject({
           deletedAt: expect.any(Number),
         });
@@ -1172,7 +1175,7 @@ describe('SyncEngine', () => {
             includes: [],
           },
         }),
-      ).toEqual({ ok: true });
+      ).toEqual({ ok: true, mutationId: expect.any(String) });
       expect(await visibleList(copy)).toMatchObject({
         title: 'Copy of Camping',
       });
@@ -1229,7 +1232,7 @@ describe('SyncEngine', () => {
             ],
           },
         }),
-      ).toEqual({ ok: true });
+      ).toEqual({ ok: true, mutationId: expect.any(String) });
 
       expect(await visibleList(trip)).toMatchObject({ title: 'Trip' });
       expect(await visibleList(basics)).toMatchObject({ title: 'Basics' });
@@ -1274,7 +1277,7 @@ describe('SyncEngine', () => {
           name: 'run.start',
           args: { id: runId, title: 'Shop', items },
         }),
-      ).toEqual({ ok: true });
+      ).toEqual({ ok: true, mutationId: expect.any(String) });
       return { runId, ids: items.map((i) => i.id) };
     }
 
@@ -1374,7 +1377,7 @@ describe('SyncEngine', () => {
             ],
           },
         }),
-      ).toEqual({ ok: true });
+      ).toEqual({ ok: true, mutationId: expect.any(String) });
       expect(await visibleList(listId)).toMatchObject({ title: 'Shopping' });
       expect(await db.items.get(breadCopy)).toMatchObject({
         listId,
@@ -1449,7 +1452,7 @@ describe('SyncEngine', () => {
           name: 'run.restore',
           args: { id: runId },
         }),
-      ).toEqual({ ok: true });
+      ).toEqual({ ok: true, mutationId: expect.any(String) });
 
       expect((await db.runs.get(runId))?.finishedAt).toBeNull();
       expect((await db.runItems.get(ids[1]))?.state).toBe('unchecked');
@@ -1502,7 +1505,7 @@ describe('SyncEngine', () => {
       });
       await settle();
 
-      expect(sorted).toEqual({ ok: true });
+      expect(sorted).toEqual({ ok: true, mutationId: expect.any(String) });
       const shown = await db.items
         .where('listId')
         .equals(listId)
@@ -2955,7 +2958,10 @@ describe('SyncEngine', () => {
       await engine.stop();
       db.close(); // a task still running would now fail with DatabaseClosedError
 
-      await expect(created).resolves.toEqual({ ok: true });
+      await expect(created).resolves.toEqual({
+        ok: true,
+        mutationId: expect.any(String),
+      });
     });
 
     it('can be called again and before start, which then does nothing', async () => {

@@ -98,7 +98,9 @@ async function render(doneSection = false, waitUntilReady = true) {
         useValue: {
           mutate: vi.fn(async (request: MutationRequest) => {
             requests.push(request);
-            return refuse ? { ok: false, reason: 'Nope' } : { ok: true };
+            return refuse
+              ? { ok: false, reason: 'Nope' }
+              : { ok: true, mutationId: `m-${requests.length}` };
           }),
         },
       },
@@ -524,7 +526,7 @@ describe('RunPage', () => {
       async (request) => {
         requests.push(request);
         await new Promise<void>((resolve) => (write = resolve));
-        return { ok: true };
+        return { ok: true, mutationId: 'm' };
       },
     );
 
@@ -663,17 +665,7 @@ describe('RunPage', () => {
       const tent = runItem('Tent', 'a0', { state: 'checked' });
       const stove = runItem('Stove', 'a1');
       await db.runItems.bulkPut([tent, stove]);
-      // What the server's clearing leaves: the batch removed, marked with the mutation's id.
-      notify.mockImplementation(async () => {
-        await db.runItems.bulkPut(
-          [tent, stove].map((item) => ({
-            ...item,
-            deletedAt: 9,
-            clearedBy: 'clear-1',
-          })),
-        );
-        return 'action';
-      });
+      notify.mockResolvedValue('action');
       const page = await render();
       await page.settle(() => expect(page.checkbox('Stove')).toBeTruthy());
 
@@ -686,19 +678,17 @@ describe('RunPage', () => {
       expect(requests[0].args).toEqual({ id: stove.id, state: 'checked' });
       expect(requests[1]).toMatchObject({
         name: 'run.restoreCleared',
-        args: { runId: alps.id, clearedBy: 'clear-1', itemId: stove.id },
+        // The clearing change's own id, never another clearing's (m-1: the check above).
+        args: { runId: alps.id, clearedBy: 'm-1', itemId: stove.id },
       });
       expect(page.navigate).not.toHaveBeenCalled();
     });
 
-    it('is cleared by removing its last unchecked item; Undo restores the batch, then the item', async () => {
+    it('is cleared by removing its last unchecked item; Undo restores the item, then the batch as it was', async () => {
       const tent = runItem('Tent', 'a0', { state: 'checked' });
       const stove = runItem('Stove', 'a1');
       await db.runItems.bulkPut([tent, stove]);
-      notify.mockImplementation(async () => {
-        await db.runItems.update(tent.id, { deletedAt: 9, clearedBy: 'c-1' });
-        return 'action';
-      });
+      notify.mockResolvedValue('action');
       const page = await render();
       await page.settle(() => expect(page.checkbox('Stove')).toBeTruthy());
 
@@ -716,10 +706,15 @@ describe('RunPage', () => {
       );
       expect(requests.map((r) => r.name)).toEqual([
         'runItem.remove',
-        'run.restoreCleared',
         'runItem.restore',
+        'run.restoreCleared',
       ]);
-      expect(requests[1].args).toMatchObject({ itemId: tent.id });
+      // `itemId` is the removed item (not in the batch), so the checked Tent stays checked.
+      expect(requests[2].args).toEqual({
+        runId: alps.id,
+        clearedBy: 'm-1',
+        itemId: stove.id,
+      });
     });
 
     it('turns "Keep this run" off with one change, and on again', async () => {

@@ -64,7 +64,9 @@ import {
 export type SyncError = Rejection;
 
 /** What `mutate` answers: queued (applied locally), or refused before queueing. */
-export type MutateResult = { ok: true } | { ok: false; reason: string };
+/** `mutationId`: the id the change got, e.g. for an Undo that refers to it. */
+export type MutateResult =
+  { ok: true; mutationId: string } | { ok: false; reason: string };
 
 /** `Omit` over each member of a union, so the name/args pairing survives. */
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown
@@ -675,7 +677,7 @@ export class SyncEngine {
         },
       );
       return rejection === undefined
-        ? { ok: true }
+        ? { ok: true, mutationId: mutation.mutationId }
         : { ok: false, reason: rejection };
     });
   }

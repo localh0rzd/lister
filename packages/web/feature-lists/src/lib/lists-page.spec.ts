@@ -45,7 +45,7 @@ async function render(options: { space?: boolean } = {}) {
   if (options.space !== false) {
     await db.spaces.put(makeLocalSpace({ id: SPACE }));
   }
-  mutate = vi.fn(async () => ({ ok: true }));
+  mutate = vi.fn(async () => ({ ok: true, mutationId: 'm' }));
   notify = vi.fn(async () => 'dismissed');
   TestBed.configureTestingModule({
     providers: [

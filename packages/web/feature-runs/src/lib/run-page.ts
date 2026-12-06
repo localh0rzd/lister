@@ -23,7 +23,6 @@ import { Router, RouterLink } from '@angular/router';
 import {
   type RunItem,
   type RunItemState,
-  lastCheckedItem,
   runOutcome,
   newId,
   positionForSortedInsert,
@@ -477,21 +476,17 @@ export class RunPage {
       args: { id: item.id },
     };
     if (view.kind === 'ready' && outcome === 'cleared') {
-      // Undo brings the cleared items back (the one checked last open again), then this one.
-      const last = lastCheckedItem(view.items.filter((i) => i.id !== item.id));
+      // Undo brings this item back, then the cleared ones as they were: `itemId` is this item,
+      // which isn't in the batch, so no checked item is opened again.
       await this.clear(
         change,
         (title) => `Removed “${item.title}”: “${title}” cleared`,
         (runId, clearedBy) => [
-          ...(last
-            ? [
-                {
-                  name: 'run.restoreCleared' as const,
-                  args: { runId, clearedBy, itemId: last.id },
-                },
-              ]
-            : []),
           restore,
+          {
+            name: 'run.restoreCleared',
+            args: { runId, clearedBy, itemId: item.id },
+          },
         ],
       );
       return;
@@ -715,8 +710,8 @@ export class RunPage {
 
   /**
    * A change that clears a kept run (D30): its items go, the page stays, and the notice says so
-   * with Undo. `undoSteps` makes Undo's changes from the mutation that cleared the items, which
-   * the local data knows by then.
+   * with Undo. `undoSteps` makes Undo's changes from the id of the mutation that cleared the
+   * items (this change's own id, so Undo never restores another clearing's batch).
    */
   private async clear(
     change: SpaceChange,
@@ -726,10 +721,9 @@ export class RunPage {
     const view = this.view();
     if (view.kind !== 'ready') return false;
     const { id: runId, title } = view.run;
-    return this.changes.withUndo(change, message(title), async () => {
-      const clearedBy = await this.repositories.lastClearOfRun(runId);
-      return clearedBy ? undoSteps(runId, clearedBy) : [];
-    });
+    return this.changes.withUndo(change, message(title), (clearedBy) =>
+      undoSteps(runId, clearedBy),
+    );
   }
 
   /** "Keep this run" in the menu (D30). Turning it off can finish the run: like any finish. */

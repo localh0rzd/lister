@@ -38,7 +38,7 @@ beforeEach(async () => {
     }),
   );
   await db.meta.put({ key: 'userId', value: ME });
-  mutate = vi.fn(async () => ({ ok: true }));
+  mutate = vi.fn(async () => ({ ok: true, mutationId: 'm' }));
   notify = vi.fn(async () => 'dismissed');
 });
 afterEach(async () => {
@@ -180,7 +180,7 @@ describe('TrashPage', () => {
     await db.lists.bulkPut([a, b]);
     mutate.mockImplementation(async (request: { args: { id: string } }) => {
       await db.lists.update(request.args.id, { deletedAt: null });
-      return { ok: true };
+      return { ok: true, mutationId: 'm' };
     });
     const page = await render();
     document.body.append(page.element);

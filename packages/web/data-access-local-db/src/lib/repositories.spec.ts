@@ -714,20 +714,6 @@ describe('Repositories.activeRunsOfSpace', () => {
     });
   });
 
-  it('knows the mutation that last cleared a run, for Undo', async () => {
-    const kept = run('Kept', { persistent: true });
-    await db.runs.put(kept);
-    await db.runItems.bulkPut([
-      runItem(kept.id, 'Old', 'a0', { deletedAt: 5, clearedBy: 'c-1' }),
-      runItem(kept.id, 'A', 'a1', { deletedAt: 9, clearedBy: 'c-2' }),
-      runItem(kept.id, 'B', 'a2', { deletedAt: 9, clearedBy: 'c-2' }),
-      runItem(kept.id, 'Removed', 'a3', { deletedAt: 12 }),
-    ]);
-
-    expect(await repositories.lastClearOfRun(kept.id)).toBe('c-2');
-    expect(await repositories.lastClearOfRun('nothing')).toBeUndefined();
-  });
-
   it('lists active runs newest first with progress, never finished, deleted or other spaces’ runs', async () => {
     const older = run('Older', { createdAt: 1 });
     const newer = run('Newer', { createdAt: 2 });

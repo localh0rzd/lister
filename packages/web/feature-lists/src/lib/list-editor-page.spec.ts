@@ -71,7 +71,7 @@ beforeEach(async () => {
   requests = [];
   mutate = vi.fn(async (request: MutationRequest) => {
     requests.push(request);
-    return { ok: true };
+    return { ok: true, mutationId: 'm' };
   });
   notify = vi.fn(async () => 'dismissed');
   dialogAnswer = undefined;
@@ -502,7 +502,7 @@ describe('ListEditorPage', () => {
       requests.push(request);
       const { id, position } = request.args as { id: string; position: string };
       store = () => db.items.update(id, { position }); // the local write, later
-      return { ok: true };
+      return { ok: true, mutationId: 'm' };
     });
     const page = await render();
     await vi.waitFor(async () => {
@@ -1505,7 +1505,7 @@ describe('ListEditorPage — leaving out (D28)', () => {
             .map((row) => row.id),
         );
       }
-      return { ok: true };
+      return { ok: true, mutationId: 'm' };
     });
 
   it('moves the focus to the "N left out" toggle after Leave out, and back to the entry after Put back', async () => {

@@ -51,7 +51,7 @@ async function render() {
         useValue: {
           mutate: vi.fn(async (request: MutationRequest) => {
             requests.push(request);
-            return { ok: true };
+            return { ok: true, mutationId: 'm' };
           }),
         },
       },

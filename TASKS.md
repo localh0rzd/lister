@@ -55,6 +55,24 @@ Milestones: **M1** Foundations · **M2** Sync walking skeleton · **M3** Composi
 
 ## Backlog
 
+### T-078 — Delete a run from its menu
+
+- Milestone: none (found in the T-075 review, 2026-12-06)
+- Area: web, api, shared
+- Priority: normal
+- Depends on: —
+- Decisions: open — does a deleted run show in Space › Trash with Restore, or only an Undo
+  snackbar? (question in `tmp/reviews/T-075.md`; proposed default: Undo only, not in the trash)
+- Done when:
+  - Every run's menu (kept or not) has "Delete run"; the run leaves the Runs page at once, on every
+    device, and the snackbar "Deleted “<run>”" offers Undo, which brings it back as it was.
+  - The server deletes it in one transaction (`run.delete`, a tombstone); a deleted run is purged
+    with the other tombstones after 30 days.
+  - Tests: `applyMutation` cases (delete, Undo, retry), an integration test of the mutation, and a
+    Playwright happy path (delete → gone on a second device → Undo → back).
+- Notes: D30 and T-075's Done when assume runs can be deleted; T-076 too ("if the chosen run is
+  deleted").
+
 ### T-076 — Start page: choose whether the app opens on Lists, Runs or a specific run
 
 - Milestone: none (user request, 2026-12-05)

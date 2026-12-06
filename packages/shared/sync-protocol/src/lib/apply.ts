@@ -759,7 +759,10 @@ export function applyMutation(
       const run = runHere(mutation.args.id);
       if (!run) return reject(RUN_MISSING);
       store.putRun({ ...run, ...definedFields(mutation.args.patch), ...stamp });
-      // Turning "keep" off can finish the run, and on can clear it (D30).
+      // Turning "keep" off can finish an all-done run (D30). Turning it on leaves the run as it
+      // is: a run finished meanwhile on another device stays in the trash, items and all.
+      if (mutation.args.patch.persistent !== false)
+        return changed({ runs: [run.id] });
       return changedWith({ runs: [run.id] }, settle(run.id));
     }
     case 'run.restoreCleared': {
@@ -773,21 +776,32 @@ export function applyMutation(
         (item) => item.deletedAt !== null && item.clearedBy === args.clearedBy,
       );
       if (batch.length === 0) return unchanged; // already restored: a retry is harmless
-      for (const item of batch) {
-        store.putRunItem({
-          ...item,
+      // An identical item added since the clearing: the cleared one merges into it (D16).
+      const live = new Map(
+        runItemsOf(run.id)
+          .filter((item) => item.deletedAt === null)
+          .map((item) => [sameItemKey(item.title), item]),
+      );
+      const written: string[] = [];
+      for (const cleared of batch) {
+        const item: RunItem = {
+          ...cleared,
           deletedAt: null,
           clearedBy: null,
-          ...(item.id === last.id
+          ...(cleared.id === last.id
             ? { state: 'unchecked', stateBy: ctx.userId, stateAt: ctx.now }
             : {}),
           ...stamp,
-        });
+        };
+        const same = live.get(sameItemKey(item.title));
+        if (same) {
+          written.push(...mergeInto(same, item).written);
+        } else {
+          store.putRunItem(item);
+          written.push(item.id);
+        }
       }
-      return changedWith(
-        { runItems: batch.map((item) => item.id) },
-        settle(run.id),
-      );
+      return changedWith({ runItems: written }, settle(run.id));
     }
     case 'run.restore': {
       const run = runHere(mutation.args.id);

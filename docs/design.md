@@ -650,8 +650,11 @@ Data: `runs.persistent` (set by `run.start` and toggled by `run.update`'s patch)
 `run_items.cleared_by`, the id of the mutation that cleared the item (set with `deleted_at`; the
 trash skips tombstones that have it). `runOutcome()` in `shared/domain` decides open, finished or
 cleared; `run.restoreCleared { runId, clearedBy, itemId }` is Undo: it restores the items marked
-`clearedBy` and unchecks `itemId`. Turning `persistent` off on an all-done run finishes it; turning
-it on clears it. Purge treats cleared items as ordinary tombstones.
+`clearedBy` and unchecks `itemId` (if it is in the batch); a restored item identical to a live one
+merges into it (D16). Undo names the clearing mutation's own id, never "the latest clearing".
+Turning `persistent` off on an all-done run finishes it; turning it on leaves the run as it is (a
+run already finished stays in the trash, and Restore reopens it as a kept run). Purge treats
+cleared items as ordinary tombstones.
 
 ## 4. Architecture
 

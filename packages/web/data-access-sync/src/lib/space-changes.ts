@@ -22,39 +22,53 @@ export class SpaceChanges {
 
   /** `true` when the change was applied locally and queued. */
   async apply(change: SpaceChange): Promise<boolean> {
-    const spaceId = this.space.id();
-    if (!spaceId) {
-      this.tell('Not connected yet: try again in a moment');
-      return false;
-    }
-    const result = await this.sync.mutate({
-      ...change,
-      spaceId,
-    } as MutationRequest);
-    if (!result.ok) this.tell(result.reason);
-    return result.ok;
+    return (await this.send(change)) !== undefined;
   }
 
   /**
    * Applies a change; if the user taps Undo on the notice, applies `undo`. Resolves `false` at
    * once when the change isn't applied, otherwise `true` once the notice is gone. `undo` can be
-   * a function that works out the changes when Undo is tapped (e.g. needing ids the change made).
+   * a function that works out the changes when Undo is tapped (e.g. needing ids the change made);
+   * it gets the change's mutation id, for an Undo that refers to exactly this change.
    */
   async withUndo(
     change: SpaceChange,
     message: string,
-    undo: SpaceChange | (() => Promise<SpaceChange[]>),
+    undo:
+      | SpaceChange
+      | ((mutationId: string) => SpaceChange[] | Promise<SpaceChange[]>),
   ): Promise<boolean> {
-    if (!(await this.apply(change))) return false;
+    const mutationId = await this.send(change);
+    if (mutationId === undefined) return false;
     const outcome = await this.notifier.notify({
       message,
       action: 'Undo',
       duration: NOTICE_DURATION_MS,
     });
     if (outcome !== 'action') return true;
-    for (const step of typeof undo === 'function' ? await undo() : [undo])
+    for (const step of typeof undo === 'function'
+      ? await undo(mutationId)
+      : [undo])
       await this.apply(step);
     return true;
+  }
+
+  /** Applies a change; its mutation id, or `undefined` (after telling why) when it isn't applied. */
+  private async send(change: SpaceChange): Promise<string | undefined> {
+    const spaceId = this.space.id();
+    if (!spaceId) {
+      this.tell('Not connected yet: try again in a moment');
+      return undefined;
+    }
+    const result = await this.sync.mutate({
+      ...change,
+      spaceId,
+    } as MutationRequest);
+    if (!result.ok) {
+      this.tell(result.reason);
+      return undefined;
+    }
+    return result.mutationId;
   }
 
   /** Shows a short notice (e.g. why something wasn't done). */
