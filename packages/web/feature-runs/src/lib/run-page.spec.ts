@@ -729,7 +729,11 @@ describe('RunPage', () => {
         return loader.getHarness(MatMenuHarness.with({}));
       };
 
-      await (await open()).clickItem({ text: /Keep this run/ });
+      const menu = await open();
+      // The check mark trails the label, not in the leading icon slot next to `repeat`.
+      const check = document.querySelector('.menu-check');
+      expect(check?.closest('.mat-mdc-menu-item-text')).toBeTruthy();
+      await menu.clickItem({ text: /Keep this run/ });
       await page.settle(() => expect(requests).toHaveLength(1));
       expect(requests[0]).toMatchObject({
         name: 'run.update',

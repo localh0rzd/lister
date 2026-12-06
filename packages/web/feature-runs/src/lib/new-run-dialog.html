@@ -9,11 +9,12 @@
       }
     </mat-form-field>
     <mat-checkbox
+      aria-describedby="keep-run-hint"
       [checked]="persistent()"
       (change)="persistent.set($event.checked)"
       >Keep this run</mat-checkbox
     >
-    <p class="hint">
+    <p class="hint" id="keep-run-hint">
       A kept run stays, empty, when everything is checked off, ready for next
       time.
     </p>

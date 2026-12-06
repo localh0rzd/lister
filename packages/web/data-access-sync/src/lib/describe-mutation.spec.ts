@@ -56,6 +56,18 @@ describe('describeMutation', () => {
     [m('run.sortItems', { runId: 'R1', items: [] }), 'Sort run “Weekend” A–Z'],
     [m('run.restore', { id: 'R1' }), 'Restore run “Weekend”'],
     [
+      m('run.update', { id: 'R1', patch: { title: 'Week' } }),
+      'Rename run “Weekend”',
+    ],
+    [
+      m('run.update', { id: 'R1', patch: { persistent: true } }),
+      'Keep run “Weekend”',
+    ],
+    [
+      m('run.update', { id: 'R1', patch: { persistent: false } }),
+      'Stop keeping run “Weekend”',
+    ],
+    [
       m('include.move', { id: 'C1', position: 'a' }),
       'Move “Camping” in “Trip”',
     ],

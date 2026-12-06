@@ -57,10 +57,12 @@
         (click)="toggleKeep()"
       >
         <mat-icon>repeat</mat-icon>
-        <span>Keep this run</span>
-        @if (v.run.persistent) {
-          <mat-icon class="menu-check" aria-hidden="true">check</mat-icon>
-        }
+        <span class="keep"
+          >Keep this run
+          @if (v.run.persistent) {
+            <mat-icon class="menu-check" aria-hidden="true">check</mat-icon>
+          }
+        </span>
       </button>
       <button mat-menu-item type="button" (click)="print()">
         <mat-icon>print</mat-icon>

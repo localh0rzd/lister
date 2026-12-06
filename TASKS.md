@@ -23,36 +23,6 @@ Milestones: **M1** Foundations · **M2** Sync walking skeleton · **M3** Composi
 
 ## In progress
 
-### T-075 — Persistent runs: keep a run and clear its items when everything is checked off
-
-- Milestone: none (user request, 2026-12-05)
-- Area: shared, api, web (full-stack: API worker, then web worker)
-- Priority: normal
-- Depends on: —
-- Decisions: D30 (amends D10; glossary "Persistent run", "Clear"; §2.1 ad-hoc runs, §3 finishing)
-- Done when:
-  - **Making a run persistent:** the New run dialog has a "Keep this run" checkbox, and every run's menu has
-    a "Keep this run" toggle (ad-hoc runs and runs started from a list). It syncs to every member's device.
-  - **Clearing:** checking or skipping the last open item of a persistent run removes all its items at once;
-    the run stays among the active runs, empty, and does not go to the trash. The server does it in the
-    same transaction as the run-item change (same shared rule as finishing), the client optimistically.
-  - The snackbar says "<run> cleared" with **Undo**, which brings every cleared item back as it was and
-    unchecks the item checked last, on every device. Cleared items never appear in Space › Trash.
-  - An item added concurrently (still unchecked when the last check reaches the server) means nothing is cleared.
-  - Turning "Keep this run" off on a run whose items are all checked or skipped finishes it at once (normal D10
-    behaviour, Undo snackbar). A persistent run can be deleted from its menu like any run.
-  - **Runs page:** persistent runs are pinned above the others with an icon (e.g. `repeat`/`push_pin`) and an
-    accessible label; an empty one shows "Nothing here yet" and no progress bar.
-  - Tests: shared rule unit tests (clear vs finish, empty run, concurrent add); integration tests for the
-    new/changed mutations (toggle, clear on last check, undo, rejected for unknown run, membership);
-    Playwright: make an ad-hoc "Groceries" run persistent, add two items, check both → run still listed and
-    empty, Undo brings them back.
-- Notes: Add `persistent` to `runs` (Drizzle migration, `shared/domain` entity, Dexie schema); toggle via
-  `run.update` or a new field on `run.start`. Finishing lives in `packages/shared/domain/src/lib/runs.ts`;
-  Undo can reuse the tombstone + `runItem.restore` path, but the trash query must skip cleared items (mark
-  them, e.g. a cleared-at/clear id, so Undo restores exactly that batch). Purge treats cleared items like
-  other tombstones.
-
 ## Backlog
 
 ### T-078 — Delete a run from its menu

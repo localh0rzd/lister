@@ -52,4 +52,15 @@ describe('NewRunDialog', () => {
     });
     expect(dialog.element.textContent).toContain('Keep this run');
   });
+
+  it('ties the hint to the "Keep this run" checkbox for screen readers', async () => {
+    const dialog = await render();
+    const box = dialog.element.querySelector(
+      'input[type="checkbox"]',
+    ) as HTMLElement;
+    const hint = dialog.element.querySelector(
+      `#${box.getAttribute('aria-describedby')}`,
+    );
+    expect(hint?.textContent).toContain('A kept run stays');
+  });
 });

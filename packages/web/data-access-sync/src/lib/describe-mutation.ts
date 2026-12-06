@@ -77,6 +77,10 @@ export async function describeMutation(
     case 'run.start':
       return `Start run ${quote(str('title'))}`;
     case 'run.update':
+      if (patch['persistent'] === true)
+        return `Keep run ${quote(await titles.run(id))}`;
+      if (patch['persistent'] === false)
+        return `Stop keeping run ${quote(await titles.run(id))}`;
       return `Rename run ${quote(await titles.run(id))}`;
     case 'run.restoreCleared':
       return `Undo clearing run ${quote(await titles.run(str('runId') ?? ''))}`;
