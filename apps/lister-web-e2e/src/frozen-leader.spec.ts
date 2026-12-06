@@ -1,13 +1,53 @@
+import type { Page, WebSocketRoute } from '@playwright/test';
 import { synced, syncStatus, unique } from './support/app';
 import { expect, test } from './support/fixtures';
+
+/**
+ * Opens the app as the page that holds the sync lock and cuts its socket once it has synced: it
+ * stays "Offline", so no poke from the other tests that share the e2e server (they write all the
+ * time under the full suite's load) makes it write to IndexedDB. A page frozen with a transaction
+ * open blocks every write of the other pages to the same database (their changes never show,
+ * their sync never starts), so the specs freeze a page that sits idle.
+ */
+async function openQuietLeader(page: Page) {
+  let cut = false;
+  const sockets: WebSocketRoute[] = [];
+  await page.routeWebSocket(/socket\.io/, (socket) => {
+    // Once cut, a new connection is accepted and never answered: the handshake times out.
+    if (cut) return;
+    socket.connectToServer();
+    sockets.push(socket);
+  });
+  await page.goto('/lists');
+  await synced(page);
+  cut = true;
+  await Promise.all(sockets.map((socket) => socket.close()));
+  await expect(syncStatus(page)).toContainText('Offline');
+  // A write queued before the cut finishes before this one, which touches every store.
+  await page.evaluate(async () => {
+    for (const { name } of await indexedDB.databases()) {
+      if (!name || name === 'lister-diagnostics') continue;
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open(name);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction([...db.objectStoreNames], 'readwrite');
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+    }
+  });
+}
 
 test('a page the user comes back to takes the sync lock from a frozen page', async ({
   page: first,
   browserName,
 }) => {
   test.skip(browserName !== 'chromium', 'Page lifecycle needs Chromium CDP');
-  await first.goto('/lists');
-  await synced(first);
+  await openQuietLeader(first);
   // The second page opens later, so the first one holds the sync lock and it waits.
   const second = await first.context().newPage();
   await second.goto('/lists');
@@ -45,8 +85,7 @@ test('a page that loads visible while the leader is frozen takes the sync lock',
   browserName,
 }) => {
   test.skip(browserName !== 'chromium', 'Page lifecycle needs Chromium CDP');
-  await first.goto('/lists');
-  await synced(first);
+  await openQuietLeader(first);
 
   const cdp = await first.context().newCDPSession(first);
   await cdp.send('Debugger.enable');

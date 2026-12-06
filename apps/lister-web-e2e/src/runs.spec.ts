@@ -114,7 +114,8 @@ for (const [device, viewport] of [
 
       await test.step('the last check finishes it; Undo brings it back', async () => {
         await checkbox(page, 'Headlamp').check();
-        await checkbox(page, 'Sunscreen').check();
+        // The last check finishes the run and leaves its page: `check()` could lose the box.
+        await checkbox(page, 'Sunscreen').click();
         await expect(page).toHaveURL(/\/runs$/);
         await expect(runLink(page, runTitle)).toHaveCount(0);
         await page.getByRole('button', { name: 'Undo' }).click();
@@ -228,7 +229,7 @@ test('two people check items in the same run live, and both see it disappear whe
   await expect(checkbox(b, 'Tent')).toBeChecked();
   await expect(b.getByText('1 of 2 done')).toBeVisible();
 
-  await checkbox(b, 'Stove').check();
+  await checkbox(b, 'Stove').click(); // the last check: the page leaves, see above
   for (const page of [a, b]) {
     await expect(page).toHaveURL(/\/runs$/);
     await expect(runLink(page, runTitle)).toHaveCount(0);

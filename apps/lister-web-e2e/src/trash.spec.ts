@@ -111,6 +111,9 @@ for (const [device, viewport] of [
       await openList(page, list);
       await addItem(page, 'Tent');
       await addItem(page, 'Stove');
+      // The field empties before the change is saved; a run started now could miss "Stove" and
+      // finish with the first check.
+      await expect(itemTitles(page)).toHaveText(['Tent', 'Stove']);
       await page.getByRole('button', { name: 'Start run' }).click();
       const runTitle = (
         await page
@@ -126,7 +129,9 @@ for (const [device, viewport] of [
 
       await test.step('finish it: it leaves the active runs', async () => {
         await checkbox(page, 'Tent').check();
-        await checkbox(page, 'Stove').check();
+        // The last check finishes the run and leaves its page, so `check()` could find the
+        // checkbox gone while it verifies the new state, and time out. A click has no such step.
+        await checkbox(page, 'Stove').click();
         await expect(page).toHaveURL(/\/runs$/);
         await expect(runLink(page)).toHaveCount(0);
         await synced(page);

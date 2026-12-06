@@ -23,8 +23,6 @@ Milestones: **M1** Foundations · **M2** Sync walking skeleton · **M3** Composi
 
 ## In progress
 
-## Backlog
-
 ### T-073 — Make the frozen-leader and trash e2e specs reliable under full-suite load
 
 - Milestone: none (found in the T-072 review, 2026-11-23)
@@ -44,6 +42,8 @@ Milestones: **M1** Foundations · **M2** Sync walking skeleton · **M3** Composi
   - Three full `npx nx e2e lister-web-e2e` runs in a row pass with no failures in these specs.
 - Notes: Full-run and single-run results are in `tmp/reviews/T-072.md` ("Outside this task"). The
   frozen-leader spec covers T-071's sync-lock probe (`SyncEngine` in `web-data-access-sync`).
+
+## Backlog
 
 ### T-074 — Fix the app bar layout: full search results on phones, space button out of the search field's way
 
