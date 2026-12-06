@@ -81,8 +81,10 @@ export const syncStatus = (page: Page) =>
     .or(page.locator('lister-navigation-rail'))
     .getByRole('status');
 
-/** Waits until this device has nothing left to sync. */
+/** Waits until this device is connected and has nothing left to sync. */
 export async function synced(page: Page) {
+  // The badge hides "Offline" while a page makes its first connection, so wait for the connection.
+  await expect(syncStatus(page)).toHaveAttribute('data-connection', 'online');
   await expect(syncStatus(page)).not.toContainText(/not synced|Offline/);
 }
 

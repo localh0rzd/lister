@@ -276,5 +276,26 @@ describe('SearchField (D25)', () => {
       expect(isShown(fixture)).toBe(false);
       expect(document.activeElement).toBe(opener(fixture));
     });
+
+    it('closes on any other navigation (Back, the navigation bar), leaving the focus alone', async () => {
+      const { fixture, harness } = await show(true);
+      opener(fixture)?.click();
+      await fixture.whenStable();
+      await harness.enterText('zzz');
+      const elsewhere = document.body.appendChild(
+        document.createElement('button'),
+      );
+      elsewhere.focus();
+
+      await TestBed.inject(Router).navigateByUrl('/?page=2');
+      await fixture.whenStable();
+
+      expect(isShown(fixture)).toBe(false);
+      expect(document.activeElement).toBe(elsewhere);
+      opener(fixture)?.click();
+      await fixture.whenStable();
+      expect(await harness.getValue()).toBe('');
+      elsewhere.remove();
+    });
   });
 });

@@ -127,36 +127,47 @@ for (const [name, viewport] of layouts) {
   });
 }
 
-test('the search field does not move when the space button arrives', async ({
+test('the search field does not move or change size while the bar loads', async ({
   page,
 }) => {
-  // Record the search field's left edge on every frame, from the start of each page load.
+  // Record the search field's (on phones the search button's) left edge and width on every frame,
+  // from the start of each page load: the space button and the sync badge arrive deferred.
   await page.addInitScript(() => {
-    const w = window as unknown as { lefts: number[] };
-    w.lefts = [];
+    const w = window as unknown as { boxes: string[] };
+    w.boxes = [];
     const tick = () => {
       const slot = document.querySelector(
-        'lister-search-field, .search-placeholder',
+        'lister-search-field, .search-placeholder, .search-button-placeholder',
       );
-      if (slot) w.lefts.push(Math.round(slot.getBoundingClientRect().left));
+      if (slot) {
+        const box = slot.getBoundingClientRect();
+        w.boxes.push(`${Math.round(box.left)}/${Math.round(box.width)}`);
+      }
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
   });
-  for (const width of [600, 840, 1280]) {
+  for (const width of [375, 600, 840, 1280]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/lists');
-    await expect(page.getByRole('combobox', { name: 'Search' })).toBeVisible();
+    await expect(
+      width < 600
+        ? page.getByRole('button', { name: 'Search', exact: true })
+        : page.getByRole('combobox', { name: 'Search' }),
+    ).toBeVisible();
     await expect(
       page.getByRole('button', { name: /^Space: .*, switch space$/ }),
     ).toBeVisible();
-    const lefts = await page.evaluate(
-      () => (window as unknown as { lefts: number[] }).lefts,
+    // The sync badge has arrived and is empty (connected): an "Offline" flash before the
+    // connection, which would push the phone's search button aside, is recorded by now.
+    await expect(page.locator('lister-sync-indicator')).toHaveText(/^\s*$/);
+    const boxes = await page.evaluate(
+      () => (window as unknown as { boxes: string[] }).boxes,
     );
-    expect(lefts.length).toBeGreaterThan(0);
+    expect(boxes.length).toBeGreaterThan(0);
     expect(
-      new Set(lefts).size,
-      `left edges at ${width} px: ${[...new Set(lefts)].join(', ')}`,
+      new Set(boxes).size,
+      `left/width at ${width} px: ${[...new Set(boxes)].join(', ')}`,
     ).toBe(1);
   }
 });

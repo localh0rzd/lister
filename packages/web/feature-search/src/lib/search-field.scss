@@ -11,7 +11,8 @@
     )
   );
   min-width: 0;
-  flex: 1 1 0;
+  // 28 rem unless the top bar is too narrow; the space button beside it gives way first.
+  flex: 1 1 28rem;
   max-width: 28rem;
 }
 

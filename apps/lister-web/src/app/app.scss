@@ -45,9 +45,15 @@
   margin-right: auto;
 }
 
+// From 600 px it keeps the placeholder's width while it loads (it is empty until the space is
+// known), so the search field beside it never changes size, and it shrinks to that width before
+// the search field gives way (D29).
 .shell.wide .space {
   margin: 0 0 0 auto;
+  min-width: 8rem;
   max-width: 16rem;
+  flex-shrink: 100;
+  text-align: end;
 }
 
 // Placeholders have the final size of what is deferred, so the bar does not jump when it arrives.
@@ -58,7 +64,7 @@
 
 // As tall as the search field (48 px, see search-field.scss), and as wide as it will be.
 .search-placeholder {
-  flex: 1 1 0;
+  flex: 1 1 28rem;
   max-width: 28rem;
   height: 48px;
 }

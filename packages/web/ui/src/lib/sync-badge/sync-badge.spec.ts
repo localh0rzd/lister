@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { PENDING_GRACE_MS, SyncBadge } from './sync-badge';
+import { PENDING_GRACE_MS, STARTUP_GRACE_MS, SyncBadge } from './sync-badge';
 
 beforeEach(() =>
   TestBed.configureTestingModule({ providers: [provideRouter([])] }),
@@ -110,6 +110,50 @@ describe('SyncBadge', () => {
 
     expect(element.getAttribute('role')).toBe('status');
     expect(element.getAttribute('aria-live')).toBe('polite');
+  });
+
+  describe('a page that is still making its first connection', () => {
+    function load() {
+      vi.useFakeTimers();
+      const fixture = TestBed.createComponent(SyncBadge);
+      fixture.componentRef.setInput('online', false);
+      fixture.componentRef.setInput('pendingCount', 0);
+      fixture.detectChanges();
+      const after = (ms: number) => {
+        vi.advanceTimersByTime(ms);
+        fixture.detectChanges();
+        return (fixture.nativeElement as HTMLElement).textContent?.trim();
+      };
+      return { fixture, after };
+    }
+
+    it('does not flash "Offline" when the connection comes up within the grace period', () => {
+      const badge = load();
+      expect(badge.after(STARTUP_GRACE_MS - 1)).toBe('');
+
+      badge.fixture.componentRef.setInput('online', true);
+      expect(badge.after(STARTUP_GRACE_MS)).toBe('');
+    });
+
+    it('shows "Offline" once the first connection takes longer, and at once after a later drop', () => {
+      const badge = load();
+      expect(badge.after(STARTUP_GRACE_MS)).toContain('Offline');
+
+      badge.fixture.componentRef.setInput('online', true);
+      expect(badge.after(0)).toBe('');
+      badge.fixture.componentRef.setInput('online', false);
+      expect(badge.after(0)).toContain('Offline');
+    });
+
+    it('names the real connection state for tests, even while "Offline" is hidden', () => {
+      const badge = load();
+      const element = badge.fixture.nativeElement as HTMLElement;
+      expect(element.getAttribute('data-connection')).toBe('offline');
+
+      badge.fixture.componentRef.setInput('online', true);
+      badge.after(0);
+      expect(element.getAttribute('data-connection')).toBe('online');
+    });
   });
 
   describe('online, a change that syncs quickly', () => {
