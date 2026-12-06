@@ -3,6 +3,25 @@
 Tasks closed from [TASKS.md](TASKS.md), newest first. Moved out of TASKS.md on 2026-11-18 so
 the backlog stays short to read.
 
+### T-078 — Delete a run from its menu
+
+- Completed: 2026-12-06 — `run.delete`/`run.undelete` (D32) in `shared/sync-protocol` `applyMutation`; "Delete run" in the run page menu with Undo; a device with the run open says it was deleted (`web/feature-runs` run-page)
+- Review: Changes requested; 3 fixed (1 substantive, 2 trivial), 0 skipped, 0 disagreed; re-review rounds: 0
+- Milestone: none (found in the T-075 review, 2026-12-06)
+- Area: web, api, shared
+- Priority: normal
+- Depends on: —
+- Decisions: D32 — Undo only: a deleted run is not in Space › Trash; Undo brings it back as it was.
+- Done when:
+  - Every run's menu (kept or not) has "Delete run"; the run leaves the Runs page at once, on every
+    device, and the snackbar "Deleted “<run>”" offers Undo, which brings it back as it was.
+  - The server deletes it in one transaction (`run.delete`, a tombstone); a deleted run is purged
+    with the other tombstones after 30 days.
+  - Tests: `applyMutation` cases (delete, Undo, retry), an integration test of the mutation, and a
+    Playwright happy path (delete → gone on a second device → Undo → back).
+- Notes: D30 and T-075's Done when assume runs can be deleted; T-076 too ("if the chosen run is
+  deleted").
+
 ### T-077 — Make the remaining intermittently failing e2e specs reliable
 
 - Completed: 2026-12-06 — `addItem` waits for the new row (`apps/lister-web-e2e/src/support/app.ts`); print.firefox split into one test per viewport, in order in one worker; remaining flakes moved to T-079

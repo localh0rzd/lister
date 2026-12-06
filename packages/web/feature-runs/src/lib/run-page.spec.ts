@@ -804,8 +804,8 @@ describe('RunPage', () => {
       );
     });
 
-    it('is there for a run that is not kept, too', async () => {
-      await db.runs.put({ ...alps, persistent: false });
+    it('is there for a kept run, too', async () => {
+      await db.runs.put({ ...alps, persistent: true });
       const { page, menu } = await openMenu();
 
       await menu.clickItem({ text: /Delete run/ });
