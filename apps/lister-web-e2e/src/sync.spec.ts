@@ -108,6 +108,9 @@ test.describe('an item deleted while someone edits it', () => {
     await lamp(a).click();
     await a.getByRole('menuitem', { name: 'Edit' }).click();
     const dialog = a.getByRole('dialog');
+    // The dialog moves focus to Title once it has opened. Filling Note first lets that focus
+    // move land in the middle of the fill and put the note into the title ("Lampspare batteries").
+    await expect(dialog.getByLabel('Title')).toBeFocused();
     await dialog.getByLabel('Note').fill('spare batteries');
     await lamp(b).click();
     await b.getByRole('menuitem', { name: 'Remove' }).click();

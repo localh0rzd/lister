@@ -16,6 +16,13 @@
   max-width: 28rem;
 }
 
+// As tall as the placeholder the app shell shows until this field arrives (48 px, see app.scss).
+// The field is built in two passes, and on a slow device a frame is painted between them with the
+// field still unstyled and 28 px taller, which moved the page down for that frame.
+:host(:not(.compact)) {
+  height: 48px;
+}
+
 mat-form-field {
   width: 100%;
 }
