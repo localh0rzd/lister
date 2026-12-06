@@ -23,27 +23,6 @@ Milestones: **M1** Foundations · **M2** Sync walking skeleton · **M3** Composi
 
 ## In progress
 
-### T-076 — Start page: choose whether the app opens on Lists, Runs or a specific run
-
-- Milestone: none (user request, 2026-12-05)
-- Area: web
-- Priority: normal
-- Depends on: T-075 (so "Groceries" can be a persistent start run; the setting itself works without it)
-- Decisions: D31
-- Done when:
-  - Settings › Appearance has "Start page" with Lists (default), Runs, and a run picker listing the current
-    space's active runs. The choice is remembered on this device only (like the theme) and survives reloads.
-  - Opening the app at `/` (also the installed PWA) goes to the chosen page; a link to any other page
-    still opens that page.
-  - If the chosen run is deleted, finished or not in the current space, the app opens Runs (no error, no
-    flash of Lists first).
-  - Signing out keeps the setting, like other device preferences (§2.3).
-  - Tests: unit tests for the start-page resolver (each option, missing run, other space); Playwright: pick
-    Runs → reload `/` → Runs page; pick a run → reload `/` → that run; finish it → `/` opens Runs (T-078 adds deleting).
-- Notes: Today `''` redirects to `lists` in `apps/lister-web/src/app/app.routes.ts`; replace with a
-  `redirectTo` function or guard backed by a small device-preference service (next to `util-theme`, or a new
-  `util-` lib — `module-boundaries`). Check the PWA manifest `start_url` is `/`.
-
 ## Backlog
 
 ### T-078 — Delete a run from its menu

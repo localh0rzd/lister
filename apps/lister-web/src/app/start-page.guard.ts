@@ -13,6 +13,11 @@ export const startPageGuard: CanActivateFn = async (): Promise<UrlTree> => {
   if (choice === 'lists') return router.createUrlTree(['/lists']);
   if (choice === 'runs') return router.createUrlTree(['/runs']);
   const injector = inject(Injector);
-  const { startRunPath } = await import('./start-page-run');
-  return router.createUrlTree(await startRunPath(injector, choice.run));
+  try {
+    const { startRunPath } = await import('./start-page-run');
+    return router.createUrlTree(await startRunPath(injector, choice.run));
+  } catch {
+    // The local database (or the lazy chunk) failed: open Runs rather than nothing (D31: no error).
+    return router.createUrlTree(['/runs']);
+  }
 };

@@ -101,6 +101,12 @@ describe('startPageGuard', () => {
     expect(await go).toBe(`/runs/${RUN}`);
   });
 
+  it('opens Runs when the local database fails', async () => {
+    await synced();
+    vi.spyOn(db.runs, 'get').mockRejectedValue(new Error('IndexedDB failed'));
+    expect(await setup({ run: RUN })()).toBe('/runs');
+  });
+
   it('opens Runs once the first sync is done without the run', async () => {
     const go = setup({ run: RUN })();
     await synced();

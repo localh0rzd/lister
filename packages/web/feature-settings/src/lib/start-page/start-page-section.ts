@@ -1,5 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
-import { MatFormField, MatLabel } from '@angular/material/form-field';
+import { MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
 import { MatOption, MatSelect } from '@angular/material/select';
 import {
   CurrentSpace,
@@ -13,7 +13,7 @@ const RUN_PREFIX = 'run:';
 /** "Start page" in Settings › Appearance (D31): Lists, Runs or one of the space's active runs. */
 @Component({
   selector: 'lister-start-page-section',
-  imports: [MatFormField, MatLabel, MatSelect, MatOption],
+  imports: [MatFormField, MatHint, MatLabel, MatSelect, MatOption],
   templateUrl: './start-page-section.html',
   styleUrl: './start-page-section.scss',
 })

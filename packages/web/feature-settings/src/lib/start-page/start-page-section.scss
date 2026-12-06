@@ -1,12 +1,8 @@
 :host {
   display: block;
+  margin-top: 16px;
 }
 mat-form-field {
   width: 100%;
   max-width: 360px;
-}
-.hint {
-  margin: 0;
-  font: var(--mat-sys-body-medium);
-  color: var(--mat-sys-on-surface-variant);
 }

@@ -3,6 +3,29 @@
 Tasks closed from [TASKS.md](TASKS.md), newest first. Moved out of TASKS.md on 2026-11-18 so
 the backlog stays short to read.
 
+### T-076 — Start page: choose whether the app opens on Lists, Runs or a specific run
+
+- Completed: 2026-12-06 — a Start page setting (Lists, Runs or one active run) in Settings › Appearance, kept per device in `localStorage` (new `web-util-start-page`); a guard on `/` opens it, waits for the first sync after signing in and falls back to Runs (`apps/lister-web/src/app/start-page.guard.ts`, `start-page-run.ts`, `web-feature-settings`)
+- Review: Changes requested; 7 fixed (3 substantive, 4 trivial), 0 skipped, 0 disagreed; re-review rounds: 0
+- Milestone: none (user request, 2026-12-05)
+- Area: web
+- Priority: normal
+- Depends on: T-075 (so "Groceries" can be a persistent start run; the setting itself works without it)
+- Decisions: D31
+- Done when:
+  - Settings › Appearance has "Start page" with Lists (default), Runs, and a run picker listing the current
+    space's active runs. The choice is remembered on this device only (like the theme) and survives reloads.
+  - Opening the app at `/` (also the installed PWA) goes to the chosen page; a link to any other page
+    still opens that page.
+  - If the chosen run is deleted, finished or not in the current space, the app opens Runs (no error, no
+    flash of Lists first).
+  - Signing out keeps the setting, like other device preferences (§2.3).
+  - Tests: unit tests for the start-page resolver (each option, missing run, other space); Playwright: pick
+    Runs → reload `/` → Runs page; pick a run → reload `/` → that run; finish it → `/` opens Runs (T-078 adds deleting).
+- Notes: Today `''` redirects to `lists` in `apps/lister-web/src/app/app.routes.ts`; replace with a
+  `redirectTo` function or guard backed by a small device-preference service (next to `util-theme`, or a new
+  `util-` lib — `module-boundaries`). Check the PWA manifest `start_url` is `/`.
+
 ### T-075 — Persistent runs: keep a run and clear its items when everything is checked off
 
 - Completed: 2026-12-06 — persistent ("kept") runs: a "Keep this run" option in the New run dialog and the run menu; checking off the last item clears the run instead of finishing it, with Undo of exactly that batch (D30, `runs.persistent`, `run_items.cleared_by`, `run.restoreCleared`); kept runs pinned on the Runs page (shared-domain, shared-sync-protocol, api migration, web-data-access-*, web-feature-runs, e2e persistent-runs)

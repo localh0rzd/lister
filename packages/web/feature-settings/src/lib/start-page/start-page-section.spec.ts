@@ -80,6 +80,18 @@ describe('StartPageSection', () => {
     ]);
   });
 
+  it('ties the explanation to the field, so screen readers announce it', async () => {
+    await select();
+    const hint = document.querySelector('mat-hint');
+    expect(hint?.textContent).toContain('Where the app opens on this device');
+    expect(
+      document
+        .querySelector('mat-select')
+        ?.getAttribute('aria-describedby')
+        ?.split(' '),
+    ).toContain(hint?.id);
+  });
+
   it('remembers Runs on this device', async () => {
     const start = await select();
     await start.pick('Runs');
