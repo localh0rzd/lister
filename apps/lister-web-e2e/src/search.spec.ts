@@ -194,4 +194,13 @@ test('the page does not jump when the search field arrives', async ({
   expect(tops.filter((top, i) => i === 0 || top !== tops[i - 1])).toHaveLength(
     1,
   );
+
+  // The jump above shows only when a slow frame is painted before the field is styled. Check the
+  // rule behind it on every run: the field keeps the placeholder's 48 px even while its content
+  // is taller, as on that unstyled frame (76 px).
+  const host = page.locator('lister-search-field:not(.compact)');
+  await host
+    .locator('mat-form-field')
+    .evaluate((field: HTMLElement) => (field.style.height = '76px'));
+  expect((await host.boundingBox())?.height).toBe(48);
 });

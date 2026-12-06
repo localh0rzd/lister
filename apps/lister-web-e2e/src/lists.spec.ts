@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './support/fixtures';
 import { otherDevice } from './support/app';
+import { createAccount, signInThroughTheUi } from './support/accounts';
 
 /** Unique titles: every test in a run shares the e2e database. */
 const unique = (title: string) =>
@@ -237,11 +238,17 @@ test.describe('truncated list titles on a touch phone', () => {
     isMobile: true,
     userAgent:
       'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36',
+    // Signed out, to sign in with an account of its own below.
+    storageState: { cookies: [], origins: [] },
   });
 
   test('a long-press shows the full title, and swiping on it still scrolls', async ({
     page,
   }) => {
+    // Its own account, so its own personal space: in the shared space another spec's new list
+    // can arrive through sync and push this row down between aiming and touching, and the touch
+    // then opens that list.
+    await signInThroughTheUi(page, await createAccount('long-press'));
     const long = unique(
       'A very long list title that cannot possibly fit on a phone screen in one line',
     );
