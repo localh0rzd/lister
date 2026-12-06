@@ -41,9 +41,13 @@ export const itemTitles = (page: Page) =>
 
 export async function addItem(page: Page, title: string) {
   const field = page.getByLabel('Add item');
+  const rows = itemTitles(page).filter({ hasText: title });
+  const before = await rows.count();
   await field.fill(title);
   await field.press('Enter');
   await expect(field).toHaveValue('');
+  // The editor's list view catches up a moment later; Start run copies that view.
+  await expect(rows).toHaveCount(before + 1);
 }
 
 /** Pastes several lines into the add field (one item per line). */
