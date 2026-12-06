@@ -1,6 +1,11 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './support/fixtures';
 import { addItem, synced, unique } from './support/app';
+import {
+  createAccount,
+  signedOutPage,
+  signInThroughTheUi,
+} from './support/accounts';
 
 async function startRun(page: Page, title: string) {
   await page.goto('/runs');
@@ -59,4 +64,30 @@ test('the app opens on the chosen start page, and a finished run sends it to Run
     await page.goto('/');
     await expect(page).toHaveURL(/\/runs$/);
   });
+});
+
+test('signing out keeps the start page: the next sign-in opens the chosen run', async ({
+  browser,
+}) => {
+  test.setTimeout(90_000);
+  // Its own account: signing out ends the session of whoever is signed in.
+  const account = await createAccount('start-page');
+  const page = await signedOutPage(browser);
+  await signInThroughTheUi(page, account);
+  const title = unique('Groceries');
+  await startRun(page, title);
+  const runUrl = page.url();
+  await chooseStartPage(page, `Run: ${title}`);
+
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/\/sign-in$/);
+  // Signing out wiped the local database; the run comes back with the first sync.
+  await page.getByLabel('Username').fill(account.username);
+  await page.getByLabel('Password').fill(account.password);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page).toHaveURL(runUrl);
+  await expect(
+    page.getByRole('heading', { level: 1, name: title }),
+  ).toBeVisible();
+  await page.context().close();
 });

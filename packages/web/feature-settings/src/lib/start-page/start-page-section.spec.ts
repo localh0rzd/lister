@@ -4,13 +4,20 @@ import { CurrentSpace, Repositories } from '@lister/web/data-access-local-db';
 import { START_PAGE_STORAGE_KEY } from '@lister/web/util-start-page';
 import { StartPageSection } from './start-page-section';
 
-const runs = signal({
+interface RunRow {
+  run: { id: string; title: string };
+  done: number;
+  total: number;
+}
+type RunsQuery = { status: 'loading' } | { status: 'ready'; value: RunRow[] };
+const twoRuns: RunsQuery = {
   status: 'ready',
   value: [
     { run: { id: 'r1', title: 'Groceries' }, done: 0, total: 0 },
     { run: { id: 'r2', title: 'Camping' }, done: 1, total: 3 },
   ],
-});
+};
+const runs = signal<RunsQuery>(twoRuns);
 
 /** The select's trigger and options, found in the DOM (the select harness can't list options under jsdom). */
 class Select {
@@ -45,6 +52,7 @@ class Select {
 describe('StartPageSection', () => {
   beforeEach(() => {
     localStorage.clear();
+    runs.set(twoRuns);
     TestBed.configureTestingModule({
       providers: [
         { provide: CurrentSpace, useValue: { id: signal('s1') } },
@@ -86,5 +94,15 @@ describe('StartPageSection', () => {
 
     runs.set({ status: 'ready', value: [] });
     expect(await start.text()).toBe('Runs');
+  });
+
+  it('does not show Runs for a remembered run while the runs are loading', async () => {
+    localStorage.setItem(START_PAGE_STORAGE_KEY, 'run:r2');
+    runs.set({ status: 'loading' });
+    const start = await select();
+    expect(await start.text()).toBe('');
+
+    runs.set(twoRuns);
+    expect(await start.text()).toBe('Run: Camping');
   });
 });

@@ -32,13 +32,16 @@ export class StartPageSection {
     })),
   );
 
-  /** A chosen run that is gone (or in another space) shows as Runs: that is where the app opens. */
+  /**
+   * A chosen run that is gone (or in another space) shows as Runs: that is where the app opens.
+   * Only decided once the runs have loaded, so a chosen run never shows as Runs for a moment.
+   */
   protected readonly selected = computed(() => {
     const choice = this.startPage.choice();
     if (typeof choice === 'string') return choice;
-    return this.runs().some((run) => run.id === choice.run)
-      ? `${RUN_PREFIX}${choice.run}`
-      : 'runs';
+    const value = `${RUN_PREFIX}${choice.run}`;
+    if (this.activeRuns().status === 'loading') return value;
+    return this.runs().some((run) => run.id === choice.run) ? value : 'runs';
   });
 
   protected choose(value: string): void {
