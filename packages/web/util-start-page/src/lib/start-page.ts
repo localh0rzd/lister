@@ -21,11 +21,6 @@ function parse(stored: string | null | undefined): StartPageChoice {
   return 'lists';
 }
 
-/** Whether two choices are the same page. */
-export function sameStartPage(a: StartPageChoice, b: StartPageChoice): boolean {
-  return serialize(a) === serialize(b);
-}
-
 /** The remembered start page of this device. */
 @Service()
 export class StartPage {
