@@ -3,6 +3,50 @@
 Tasks closed from [TASKS.md](TASKS.md), newest first. Moved out of TASKS.md on 2026-11-18 so
 the backlog stays short to read.
 
+### T-079 — Find the causes of the e2e specs that still fail now and then under load
+
+- Completed: 2026-12-06 — sync.spec waits for the item dialog's focus before filling Note; `search-field.scss` keeps the field at the placeholder's 48 px (deterministic check in search.spec); the long-press spec gets its own account; diagnostic-log spec shown reliable
+- Review: Changes requested; 2 fixed (2 substantive, 0 trivial), 0 skipped, 0 disagreed; re-review rounds: 0
+- Milestone: none (found in the T-077 review, 2026-12-06)
+- Area: web
+- Priority: normal
+- Depends on: —
+- Decisions: —
+- Done when:
+  - sync.spec.ts "a run item removed while edited says so, and is restored from there": the cause
+    of device B not showing the note is found. B applied the poke with A's `runItem.update`
+    (v344), but the page did not show the note for more than 10 s. If it is an app bug, it gets a
+    fix and a test of its own.
+  - The same for diagnostic-log.spec.ts "exports connect, disconnect and reconnect entries, then clears them", search.spec.ts "the page does not
+    jump when the search field arrives" and lists.spec.ts "a long-press shows the full title, and
+    swiping on it still scrolls", or each is shown to be reliable under `--repeat-each` load.
+  - No retries and no longer timeouts.
+- Notes:
+  - Evidence and a probe that dumps both devices' IndexedDB rows, outbox and diagnostics log on
+    failure: `tmp/reviews/T-077.md` (findings 3–4) and `tmp/reviews/T-077-probe/`.
+  - The sync failure showed in 2 of 3 stress runs (all suites `--repeat-each`), never alone.
+  - Still open: whether B's row lacks the note (for example the dialog's patch lost it on Restore)
+    or has it while the run page's `liveQuerySignal` stays stale.
+  - Findings (worker, 2026-12-06; load = `--workers=12` with `--repeat-each`, a targeted `-g`):
+    - "a run item removed while edited…": a test race, not an app bug. The item dialog moves focus
+      to Title once it has opened; filling Note first let that move land mid-fill, so the title
+      became "Lampspare batteries" and the note stayed empty (2 of 40 failed). The test now waits
+      for Title to be focused first: 60 of 60 passed.
+    - "exports connect, disconnect and reconnect entries…": 80 of 80 passed (40 × 2 projects). No
+      failure reproduced here or in the T-077 runs; recorded as reliable.
+    - "the page does not jump when the search field arrives": an app bug. The field's first
+      render is unstyled and 76 px tall (48 px once Material's second pass has run), so for one
+      frame the page was 28 px taller (64 → 84 → 64). `search-field.scss` now gives the host the
+      placeholder's 48 px. 1 of 40 failed before, 40 of 40 passed after. No unit test: component
+      styles aren't applied in the unit environment, so a `getComputedStyle` check is red with
+      and without the fix; the e2e spec is its test.
+    - "a long-press shows the full title…": failed 11 of 60 under load (URL became
+      `/lists/<other id>`). Not an app bug: all tests shared one space, so another test's new list
+      arrived through sync and moved the row between aiming and touching, and the touch opened that
+      list. The test now signs in with an account of its own (its own personal space): 60 of 60,
+      twice (review). A "hover tooltip" cause noted earlier cannot happen: with an Android user
+      agent MatTooltip registers no `mouseenter`.
+
 ### T-078 — Delete a run from its menu
 
 - Completed: 2026-12-06 — `run.delete`/`run.undelete` (D32) in `shared/sync-protocol` `applyMutation`; "Delete run" in the run page menu with Undo; a device with the run open says it was deleted (`web/feature-runs` run-page)
