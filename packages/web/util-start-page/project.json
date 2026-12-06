@@ -1,0 +1,10 @@
+{
+  "name": "web-util-start-page",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "packages/web/util-start-page/src",
+  "prefix": "lister",
+  "projectType": "library",
+  "tags": ["scope:web", "type:util"],
+  "// targets": "to see all targets run: nx show project web-util-start-page --web",
+  "targets": {}
+}

@@ -71,7 +71,10 @@
       "@lister/web/util-diagnostics": [
         "./packages/web/util-diagnostics/src/index.ts"
       ],
-      "@lister/shared/testing": ["./packages/shared/testing/src/index.ts"]
+      "@lister/shared/testing": ["./packages/shared/testing/src/index.ts"],
+      "@lister/web/util-start-page": [
+        "./packages/web/util-start-page/src/index.ts"
+      ]
     }
   },
   "exclude": ["node_modules", "tmp"]

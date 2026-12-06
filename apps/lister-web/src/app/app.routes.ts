@@ -1,5 +1,6 @@
 import type { Route } from '@angular/router';
 import { adminGuard, signedInGuard } from '@lister/web/data-access-auth';
+import { startPageGuard } from './start-page.guard';
 
 export const appRoutes: Route[] = [
   // Sign-in, first-run setup, registration and the forced password change: open to people who aren't signed in.
@@ -29,7 +30,12 @@ export const appRoutes: Route[] = [
     path: '',
     canActivate: [signedInGuard],
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'lists' },
+      {
+        path: '',
+        pathMatch: 'full',
+        canActivate: [startPageGuard],
+        children: [],
+      },
       {
         path: 'lists',
         loadChildren: () =>

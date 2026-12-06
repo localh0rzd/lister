@@ -11,6 +11,7 @@ import { THEME_STORAGE_KEY } from '@lister/web/util-theme';
 import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { AuthSession } from '@lister/web/data-access-auth';
+import { CurrentSpace, Repositories } from '@lister/web/data-access-local-db';
 import { SyncEngine } from '@lister/web/data-access-sync';
 import { makeUser } from '@lister/shared/testing';
 import { SettingsPage } from './settings-page';
@@ -38,6 +39,13 @@ describe('SettingsPage', () => {
             signInRequired: signal(false),
             updateRequired: signal(false),
             errorLog: signal([]),
+          },
+        },
+        { provide: CurrentSpace, useValue: { id: signal(undefined) } },
+        {
+          provide: Repositories,
+          useValue: {
+            activeRunsOfSpace: () => signal({ status: 'ready', value: [] }),
           },
         },
         {

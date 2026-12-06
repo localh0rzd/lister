@@ -8,6 +8,7 @@ import { ThemePicker } from '@lister/web/ui';
 import { Theme } from '@lister/web/util-theme';
 import { AppSection } from './app/app-section';
 import { SignOutSection } from './sign-out/sign-out-section';
+import { StartPageSection } from './start-page/start-page-section';
 import { SyncSection } from './sync/sync-section';
 
 /** The Settings destination: what belongs to the user and the device, not to a space (D19). */
@@ -18,6 +19,7 @@ import { SyncSection } from './sync/sync-section';
     MatIcon,
     RouterLink,
     SignOutSection,
+    StartPageSection,
     SyncSection,
     ThemePicker,
   ],

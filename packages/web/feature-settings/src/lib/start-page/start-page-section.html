@@ -1,0 +1,13 @@
+<mat-form-field>
+  <mat-label>Start page</mat-label>
+  <mat-select [value]="selected()" (valueChange)="choose($event)">
+    <mat-option value="lists">Lists</mat-option>
+    <mat-option value="runs">Runs</mat-option>
+    @for (run of runs(); track run.id) {
+      <mat-option [value]="'run:' + run.id">Run: {{ run.title }}</mat-option>
+    }
+  </mat-select>
+</mat-form-field>
+<p class="hint">
+  Where the app opens on this device. Links still open their own page.
+</p>

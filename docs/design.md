@@ -831,6 +831,7 @@ packages/
     util-diagnostics       on-device diagnostic log, REST interceptor, export (§2.9)    scope:web type:util
     util-notify            Notifier: the snackbar queue (Undo, rejections, prompts)     scope:web type:util
     util-theme             theme preference (system/light/dark), theme-color meta tags  scope:web type:util
+    util-start-page        start page preference of this device (D31)                   scope:web type:util
 ```
 
 Conventions that follow from this (also in `CLAUDE.md`):
