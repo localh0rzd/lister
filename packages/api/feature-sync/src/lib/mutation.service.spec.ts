@@ -684,6 +684,22 @@ describe('persistent runs (D30)', () => {
   const check = (id: string, state = 'checked') =>
     push('runItem.setState', { id, state });
 
+  it('deletes a run in one transaction and Undo restores it (D32)', () => {
+    const { id } = startRun(false);
+    const started = spaceVersion() ?? 0;
+    push('run.delete', { id });
+    expect(runRow(id)?.deletedAt).not.toBeNull();
+    push('run.undelete', { id });
+    expect(runRow(id)?.deletedAt).toBeNull();
+    // Each step is one transaction and one version; a retry changes nothing.
+    expect(spaceVersion()).toBe(started + 2);
+    push('run.undelete', { id });
+    expect(spaceVersion()).toBe(started + 2);
+    expect(push('run.delete', { id: newId() }).result).not.toHaveProperty(
+      'version',
+    );
+  });
+
   it('starts persistent, and toggles with run.update', () => {
     const { id } = startRun(true);
     expect(runRow(id)?.persistent).toBe(true);

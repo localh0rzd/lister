@@ -1169,6 +1169,43 @@ describe('sync gateway', () => {
       ]);
     });
 
+    it('deletes a run for every device, and Undo brings it back (D32)', async () => {
+      const anna = await helloed();
+      const ben = await helloed('ben');
+      const pokes = collect(ben.client, 'poke');
+      const runId = newId();
+      await push(
+        anna.client,
+        mutation('run.start', {
+          id: runId,
+          title: 'Alps',
+          items: [{ id: newId(), title: 'Map' }],
+        }),
+      );
+      await vi.waitFor(() => expect(pokes).toHaveLength(1));
+      pokes.splice(0);
+
+      const [deleted, again] = await push(
+        anna.client,
+        mutation('run.delete', { id: runId }),
+        mutation('run.delete', { id: runId }),
+      );
+      // The retry changes nothing, so the space doesn't move on.
+      expect(again).toMatchObject({
+        version: (deleted as { version: number }).version,
+      });
+      await vi.waitFor(() => expect(pokes).toHaveLength(1));
+      expect(pokes[0].rows.runs).toEqual([
+        expect.objectContaining({ id: runId, deletedAt: expect.any(Number) }),
+      ]);
+
+      await push(anna.client, mutation('run.undelete', { id: runId }));
+      await vi.waitFor(() => expect(pokes).toHaveLength(2));
+      expect(pokes[1].rows.runs).toEqual([
+        expect.objectContaining({ id: runId, deletedAt: null }),
+      ]);
+    });
+
     it('finishes when the last item is checked, in the same change, and reopens on uncheck', async () => {
       const { client } = await helloed();
       const runId = newId();

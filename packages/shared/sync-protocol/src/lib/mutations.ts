@@ -231,6 +231,13 @@ export const mutationArgs = {
    * opens the run again among the active runs. Nothing happens to a run that isn't finished.
    */
   'run.restore': byId,
+  /**
+   * Deletes a run, finished or not (D32): a tombstone, purged after 30 days (D15). It is not
+   * offered in the trash; the Undo snackbar's `run.undelete` is the way back.
+   */
+  'run.delete': byId,
+  /** Undo of `run.delete`: the run is back as it was, items and all. */
+  'run.undelete': byId,
   /** Items typed in or a whole list (as a new section), merged as they enter (D16). */
   'run.addItems': z.strictObject({
     runId: idSchema,
@@ -329,6 +336,8 @@ export const mutationSchema = z.discriminatedUnion('name', [
   mutationOf('run.start'),
   mutationOf('run.update'),
   mutationOf('run.restore'),
+  mutationOf('run.delete'),
+  mutationOf('run.undelete'),
   mutationOf('run.restoreCleared'),
   mutationOf('run.addItems'),
   mutationOf('run.saveAsList'),

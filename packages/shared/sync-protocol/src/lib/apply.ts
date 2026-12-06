@@ -370,7 +370,8 @@ export function applyMutation(
    */
   const settle = (runId: string): Partial<ChangedRows> => {
     const run = runHere(runId);
-    if (!run) return {};
+    // A deleted run is left as it was; Undo settles it (`run.undelete`).
+    if (!run || run.deletedAt !== null) return {};
     const items = runItemsOf(runId);
     const outcome = runOutcome(run, items);
     if (outcome === 'cleared') {
@@ -758,6 +759,7 @@ export function applyMutation(
     case 'run.update': {
       const run = runHere(mutation.args.id);
       if (!run) return reject(RUN_MISSING);
+      if (run.deletedAt !== null) return unchanged;
       store.putRun({ ...run, ...definedFields(mutation.args.patch), ...stamp });
       // Turning "keep" off can finish an all-done run (D30). Turning it on leaves the run as it
       // is: a run finished meanwhile on another device stays in the trash, items and all.
@@ -815,6 +817,21 @@ export function applyMutation(
         stateBy: ctx.userId,
         stateAt: ctx.now,
       });
+    }
+    case 'run.delete': {
+      const run = runHere(mutation.args.id);
+      if (!run) return reject(RUN_MISSING);
+      if (run.deletedAt !== null) return unchanged;
+      store.putRun({ ...run, deletedAt: ctx.now, ...stamp });
+      return changed({ runs: [run.id] });
+    }
+    case 'run.undelete': {
+      const run = runHere(mutation.args.id);
+      if (!run) return reject(RUN_MISSING);
+      if (run.deletedAt === null) return unchanged;
+      store.putRun({ ...run, deletedAt: null, ...stamp });
+      // Items checked on another device meanwhile may have finished it.
+      return changedWith({ runs: [run.id] }, settle(run.id));
     }
     case 'run.addItems': {
       const args = mutation.args;

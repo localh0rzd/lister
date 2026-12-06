@@ -1441,6 +1441,77 @@ describe('sort items (D17)', () => {
     return { store, runId, ids };
   }
 
+  describe('run.delete and run.undelete (D32)', () => {
+    it('deletes a run and Undo brings it back as it was', () => {
+      const { store, runId, ids } = runWith(['a', 'b']);
+      apply(store, 'runItem.setState', { id: ids[0], state: 'checked' }, 2);
+      expect(apply(store, 'run.delete', { id: runId }, 3)).toMatchObject({
+        kind: 'changed',
+        runs: [runId],
+      });
+      expect(store.getRun(runId)?.deletedAt).toBe(3000);
+      expect(apply(store, 'run.undelete', { id: runId }, 4)).toMatchObject({
+        kind: 'changed',
+        runs: [runId],
+      });
+      expect(store.getRun(runId)).toMatchObject({
+        deletedAt: null,
+        finishedAt: null,
+      });
+      expect(store.getRunItem(ids[0])?.state).toBe('checked');
+    });
+
+    it('deletes a finished run too', () => {
+      const { store, runId, ids } = runWith(['a']);
+      apply(store, 'runItem.setState', { id: ids[0], state: 'checked' }, 2);
+      apply(store, 'run.delete', { id: runId }, 3);
+      apply(store, 'run.undelete', { id: runId }, 4);
+      expect(store.getRun(runId)).toMatchObject({
+        deletedAt: null,
+        finishedAt: 2000,
+      });
+    });
+
+    it('retries are harmless', () => {
+      const { store, runId } = runWith(['a']);
+      expect(apply(store, 'run.undelete', { id: runId }, 2)).toEqual({
+        kind: 'unchanged',
+      });
+      apply(store, 'run.delete', { id: runId }, 3);
+      expect(apply(store, 'run.delete', { id: runId }, 4)).toEqual({
+        kind: 'unchanged',
+      });
+      expect(store.getRun(runId)?.deletedAt).toBe(3000);
+    });
+
+    it('deletes win: changes to a deleted run are ignored, and nothing finishes it', () => {
+      const { store, runId, ids } = runWith(['a']);
+      apply(store, 'run.delete', { id: runId }, 2);
+      expect(
+        apply(store, 'run.update', { id: runId, patch: { title: 'X' } }, 3),
+      ).toEqual({ kind: 'unchanged' });
+      apply(store, 'runItem.setState', { id: ids[0], state: 'checked' }, 4);
+      expect(store.getRun(runId)).toMatchObject({
+        title: expect.not.stringMatching(/^X$/),
+        finishedAt: null,
+      });
+      // Undo settles what was checked meanwhile.
+      apply(store, 'run.undelete', { id: runId }, 5);
+      expect(store.getRun(runId)?.finishedAt).toBe(5000);
+    });
+
+    it('rejects an unknown run and a run of another space', () => {
+      const { store, runId } = runWith(['a']);
+      for (const name of ['run.delete', 'run.undelete'] as const) {
+        expect(apply(store, name, { id: newId() }).kind).toBe('rejected');
+      }
+      const run = store.getRun(runId);
+      if (!run) throw new Error('no run');
+      store.putRun({ ...run, spaceId: newId() });
+      expect(apply(store, 'run.delete', { id: runId }).kind).toBe('rejected');
+    });
+  });
+
   describe('run.restore (D20)', () => {
     function finishedRun() {
       const { store, runId, ids } = runWith(['a', 'b', 'c']);

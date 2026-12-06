@@ -12,6 +12,8 @@ describe('mutationSchema', () => {
       { name: 'list.update', args: { id, patch: { description: 'Summer' } } },
       { name: 'list.delete', args: { id } },
       { name: 'list.restore', args: { id } },
+      { name: 'run.delete', args: { id } },
+      { name: 'run.undelete', args: { id } },
       {
         name: 'item.create',
         args: { id, listId: newId(), title: 'Tent', position: 'a0' },
