@@ -39,6 +39,10 @@ export const itemTitles = (page: Page) =>
     .getByRole('listitem')
     .locator('.title');
 
+/**
+ * Adds a new item and waits for its row. Not for a title that merges into an identical item
+ * (D16): the row count stays the same there.
+ */
 export async function addItem(page: Page, title: string) {
   const field = page.getByLabel('Add item');
   const rows = itemTitles(page).filter({ hasText: title });

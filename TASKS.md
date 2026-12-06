@@ -23,27 +23,6 @@ Milestones: **M1** Foundations · **M2** Sync walking skeleton · **M3** Composi
 
 ## In progress
 
-### T-077 — Make the remaining intermittently failing e2e specs reliable
-
-- Milestone: none (found in the T-073 work and review, 2026-12-06)
-- Area: web
-- Priority: normal
-- Depends on: —
-- Decisions: —
-- Done when:
-  - These specs pass reliably in the full `npx nx e2e lister-web-e2e` run; each failed now and then
-    in T-073's full runs and passed in others: `diagnostic-log.spec.ts:30`, `search.spec.ts:101`
-    ("the page does not jump when the search field arrives"), `print.firefox.spec.ts`, and the
-    `sync.spec.ts` test about an item deleted while … restored.
-  - The cause of each is found and fixed (a race in the test, or a real bug in the app, which then
-    gets a fix and a test of its own), not hidden with retries or longer timeouts.
-  - Three full runs in a row pass with no failures in these specs.
-- Notes: Known race pattern (T-073): `addItem` waits only for the field to clear, while Start run
-  copies the editor's list view, which catches up a moment later; specs that start a run right
-  after `addItem` should wait for `itemTitles(...)` first (or `addItem` itself should wait for the
-  row). Under full-suite load every test shares one e2e server, so a page receives other tests'
-  pokes. Review notes: `tmp/reviews/T-073.md`.
-
 ## Backlog
 
 ### T-079 — Find the causes of the e2e specs that still fail now and then under load
