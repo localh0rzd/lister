@@ -1,5 +1,17 @@
 import { expect, test } from './support/fixtures';
 import { addItem, createList, openList, unique } from './support/app';
+import type { Page } from '@playwright/test';
+
+/** On phones the field is behind a search button (an M3 search view); open it there. */
+async function openSearch(page: Page) {
+  const opener = page.getByRole('button', { name: 'Search', exact: true });
+  const field = page.getByRole('combobox', { name: 'Search' });
+  // The bar's search arrives deferred; wait for whichever form it takes.
+  await expect(opener.or(field)).toBeVisible();
+  if (await opener.isVisible()) await opener.click();
+  await expect(field).toBeVisible();
+  return field;
+}
 
 for (const [device, viewport] of [
   ['phone', { width: 320, height: 568 }],
@@ -20,8 +32,13 @@ for (const [device, viewport] of [
 
       // "/" focuses the field; accents and case are ignored.
       const field = page.getByRole('combobox', { name: 'Search' });
-      await expect(field).toBeVisible();
+      await expect(
+        device === 'phone'
+          ? page.getByRole('button', { name: 'Search', exact: true })
+          : field,
+      ).toBeVisible();
       await page.keyboard.press('/');
+      await expect(field).toBeVisible();
       await expect(field).toBeFocused();
       await field.fill(stove.toUpperCase().replace('KOCHER', 'kôcher'));
       const option = page.getByRole('option', {
@@ -60,10 +77,11 @@ for (const [device, viewport] of [
       await expect(
         page.getByRole('heading', { level: 1, name: camping }),
       ).toBeVisible();
-      await expect(field).toHaveValue('');
+      if (device === 'desktop') await expect(field).toHaveValue('');
 
       // A list is found by its title, by tapping the result; Escape clears the field.
       await page.goto('/lists');
+      await openSearch(page);
       await field.fill(camping.slice(0, -3));
       await page
         .getByRole('group', { name: 'Lists' })
@@ -72,12 +90,20 @@ for (const [device, viewport] of [
       await expect(
         page.getByRole('heading', { level: 1, name: camping }),
       ).toBeVisible();
+      await openSearch(page);
       await field.fill('nothing like this zzz');
       await expect(
         page.getByRole('option', { name: 'No matches' }),
       ).toBeVisible();
       await field.press('Escape');
-      await expect(field).toHaveValue('');
+      if (device === 'desktop') await expect(field).toHaveValue('');
+      if (device === 'phone') {
+        // The search view closes and the focus goes back to the search button.
+        await expect(field).toBeHidden();
+        await expect(
+          page.getByRole('button', { name: 'Search', exact: true }),
+        ).toBeFocused();
+      }
     });
 
     test('finds an active run', async ({ page }) => {
@@ -87,7 +113,7 @@ for (const [device, viewport] of [
       await page.getByRole('button', { name: 'Start run' }).click();
       await page.waitForURL(/\/runs\/.+/);
       await page.goto('/runs');
-      const field = page.getByRole('combobox', { name: 'Search' });
+      const field = await openSearch(page);
       await field.fill(list);
       await page
         .getByRole('group', { name: 'Runs' })
@@ -97,6 +123,50 @@ for (const [device, viewport] of [
     });
   });
 }
+
+test('on a phone the search view closes with Back and shows a long result in full', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 700 });
+  const long = unique(
+    'A very long item title that has to wrap onto several lines ' +
+      'instead of being cut off with an ellipsis at the end of the first one',
+  );
+  const list = await createList(page, unique('Long things'));
+  await openList(page, list);
+  await addItem(page, long);
+  await page.goto('/lists');
+
+  const opener = page.getByRole('button', { name: 'Search', exact: true });
+  await opener.click();
+  const field = page.getByRole('combobox', { name: 'Search' });
+  await expect(field).toBeFocused();
+  await field.fill(long.slice(0, 30));
+  const option = page.getByRole('option', { name: `${long} in ${list}` });
+  await expect(option).toBeVisible();
+  // The results use the whole screen width.
+  expect((await option.boundingBox())!.width).toBeGreaterThanOrEqual(375 - 16);
+  for (const text of [long, `in ${list}`]) {
+    const part = option.getByText(text, { exact: true });
+    const box = (await part.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(375);
+    // Wrapped, not cut off.
+    expect(await part.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+      true,
+    );
+    expect(await part.evaluate((el) => getComputedStyle(el).textOverflow)).toBe(
+      'clip',
+    );
+  }
+  expect((await option.getByText(long).boundingBox())!.height).toBeGreaterThan(
+    40,
+  );
+
+  await page.getByRole('button', { name: 'Close search' }).click();
+  await expect(field).toBeHidden();
+  await expect(opener).toBeFocused();
+});
 
 test('the page does not jump when the search field arrives', async ({
   page,

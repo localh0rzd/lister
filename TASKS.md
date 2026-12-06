@@ -23,8 +23,6 @@ Milestones: **M1** Foundations · **M2** Sync walking skeleton · **M3** Composi
 
 ## In progress
 
-## Backlog
-
 ### T-074 — Fix the app bar layout: full search results on phones, space button out of the search field's way
 
 - Milestone: none (user report, 2026-11-23)
@@ -60,6 +58,8 @@ Milestones: **M1** Foundations · **M2** Sync walking skeleton · **M3** Composi
   `apps/lister-web/src/app/space-button/`, `packages/web/feature-search/src/lib/search-field.*`
   (`mat-autocomplete` has `panelWidth`; `mat-option` content can wrap if the ellipsis rules go).
   The rail is `web-ui`'s navigation rail. Run the `ui-review` skill on the result.
+
+## Backlog
 
 ### T-075 — Persistent runs: keep a run and clear its items when everything is checked off
 

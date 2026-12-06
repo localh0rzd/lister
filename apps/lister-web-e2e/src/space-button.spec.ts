@@ -86,8 +86,6 @@ for (const [name, viewport] of layouts) {
         await page.goto('/lists');
         const trigger = anyButton;
         await expect(trigger).toContainText('LLLL');
-        const search = page.getByRole('combobox', { name: 'Search' });
-        await expect(search).toBeInViewport();
         // The text itself is cut off inside the button, not painted over its neighbours.
         const name = trigger.locator('.name');
         expect(
@@ -95,14 +93,20 @@ for (const [name, viewport] of layouts) {
         ).toBe(true);
         const nameBox = (await name.boundingBox())!;
         const triggerBox = (await trigger.boundingBox())!;
-        const searchBox = (await search.boundingBox())!;
         expect(nameBox.x).toBeGreaterThanOrEqual(triggerBox.x);
         expect(nameBox.x + nameBox.width).toBeLessThanOrEqual(
           triggerBox.x + triggerBox.width,
         );
-        expect(triggerBox.x + triggerBox.width).toBeLessThanOrEqual(
-          searchBox.x,
-        );
+        // On a phone the search button, on a desktop the search field, stays in view too.
+        const search = page
+          .getByRole('button', { name: 'Search', exact: true })
+          .or(page.getByRole('combobox', { name: 'Search' }));
+        await expect(search).toBeInViewport();
+        const searchBox = (await search.boundingBox())!;
+        expect(
+          triggerBox.x + triggerBox.width <= searchBox.x ||
+            searchBox.x + searchBox.width <= triggerBox.x,
+        ).toBe(true);
         await trigger.hover();
         await expect(page.locator('.mat-mdc-tooltip-show')).toHaveText(long);
         await expectAccessible(page);
@@ -126,7 +130,7 @@ for (const [name, viewport] of layouts) {
 test('the search field does not move when the space button arrives', async ({
   page,
 }) => {
-  // Record the search slot's left edge on every frame, from the start of each page load.
+  // Record the search field's left edge on every frame, from the start of each page load.
   await page.addInitScript(() => {
     const w = window as unknown as { lefts: number[] };
     w.lefts = [];
@@ -139,8 +143,8 @@ test('the search field does not move when the space button arrives', async ({
     };
     requestAnimationFrame(tick);
   });
-  for (const viewport of layouts.map(([, size]) => size)) {
-    await page.setViewportSize(viewport);
+  for (const width of [600, 840, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
     await page.goto('/lists');
     await expect(page.getByRole('combobox', { name: 'Search' })).toBeVisible();
     await expect(
@@ -152,7 +156,23 @@ test('the search field does not move when the space button arrives', async ({
     expect(lefts.length).toBeGreaterThan(0);
     expect(
       new Set(lefts).size,
-      `left edges: ${[...new Set(lefts)].join(', ')}`,
+      `left edges at ${width} px: ${[...new Set(lefts)].join(', ')}`,
     ).toBe(1);
   }
+});
+
+test('the space button is the title of the phone app bar and opens its menu', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/lists');
+  const button = page.getByRole('button', {
+    name: /^Space: .*, switch space$/,
+  });
+  await expect(button).toBeVisible();
+  // It is the leading item of the bar, where the brand used to be.
+  expect((await button.boundingBox())!.x).toBeLessThan(24);
+  await expect(page.locator('header .brand')).toHaveCount(0);
+  await button.click();
+  await expect(page.getByRole('menuitem', { name: 'Spaces…' })).toBeVisible();
 });

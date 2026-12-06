@@ -1,11 +1,12 @@
 import {
   Component,
-  type ElementRef,
+  ElementRef,
   afterNextRender,
   afterRenderEffect,
   computed,
   Injector,
   inject,
+  input,
   signal,
   viewChild,
 } from '@angular/core';
@@ -17,6 +18,7 @@ import {
   type MatAutocompleteSelectedEvent,
 } from '@angular/material/autocomplete';
 import { MatFormField, MatPrefix } from '@angular/material/form-field';
+import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatInput } from '@angular/material/input';
 import { Router } from '@angular/router';
@@ -32,6 +34,10 @@ import {
  * the current space as you type, from the local database, grouped. Choosing a result opens its
  * page. `/` focuses the field from anywhere outside a text field, arrows and Enter choose, and
  * Escape clears it.
+ *
+ * `compact` (phones) shows only a search icon button; it opens a full-width search view — the
+ * bar turns into the field with a back arrow — that Back, Escape or a chosen result closes,
+ * returning the focus to the button.
  */
 @Component({
   selector: 'lister-search-field',
@@ -40,6 +46,7 @@ import {
     MatAutocompleteTrigger,
     MatFormField,
     MatIcon,
+    MatIconButton,
     MatInput,
     MatOptgroup,
     MatOption,
@@ -47,12 +54,20 @@ import {
   ],
   templateUrl: './search-field.html',
   styleUrl: './search-field.scss',
-  host: { role: 'search', '(document:keydown)': 'focusOnSlash($event)' },
+  host: {
+    role: 'search',
+    '[class.compact]': 'compact()',
+    '(document:keydown)': 'focusOnSlash($event)',
+  },
 })
 export class SearchField {
   private readonly injector = inject(Injector);
   private readonly router = inject(Router);
   private readonly space = inject(CurrentSpace);
+  /** Phone layout: an icon button that opens the field as a full-width search view. */
+  readonly compact = input(false);
+  /** The compact search view is showing. */
+  protected readonly searching = signal(false);
   private readonly text = signal('');
   /**
    * The space to search, only while something is typed. A `computed`, so further typing (which
@@ -67,6 +82,9 @@ export class SearchField {
   private readonly trigger = viewChild.required(MatAutocompleteTrigger);
   private readonly field =
     viewChild.required<ElementRef<HTMLInputElement>>('field');
+  private readonly opener = viewChild('opener', {
+    read: ElementRef<HTMLElement>,
+  });
 
   protected readonly results = computed(() => {
     const data = valueOf(this.data());
@@ -95,18 +113,41 @@ export class SearchField {
     this.text.set((event.target as HTMLInputElement).value);
   }
 
+  /** Escape: clears the field, and in the compact layout closes the search view. */
   protected clear(): void {
     this.text.set('');
+    this.close();
+  }
+
+  protected show(): void {
+    this.searching.set(true);
+    afterNextRender(() => this.field().nativeElement.focus(), {
+      injector: this.injector,
+    });
+  }
+
+  protected close(): void {
+    if (!this.searching()) return;
+    this.text.set('');
+    this.searching.set(false);
+    afterNextRender(() => this.opener()?.nativeElement.focus(), {
+      injector: this.injector,
+    });
   }
 
   protected open(event: MatAutocompleteSelectedEvent): void {
     const link: string[] = event.option.value;
     this.text.set('');
-    // Leave the keyboard of a phone behind: the chosen page is what the user wants to see.
-    // Material puts the focus back on the input right after this event, so let go afterwards.
-    afterNextRender(() => this.field().nativeElement.blur(), {
-      injector: this.injector,
-    });
+    // Material puts the focus back on the input right after this event, so move it afterwards:
+    // to the search button of the compact layout, else away (leaving the keyboard of a phone
+    // behind: the chosen page is what the user wants to see).
+    if (this.searching()) {
+      this.close();
+    } else {
+      afterNextRender(() => this.field().nativeElement.blur(), {
+        injector: this.injector,
+      });
+    }
     void this.router.navigate(link);
   }
 
@@ -123,6 +164,7 @@ export class SearchField {
       return;
     }
     event.preventDefault();
-    this.field().nativeElement.focus();
+    if (this.compact()) this.show();
+    else this.field().nativeElement.focus();
   }
 }

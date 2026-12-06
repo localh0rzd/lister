@@ -37,46 +37,37 @@
   }
 }
 
-.brand {
-  font: var(--mat-sys-title-large);
-}
-
-// The space button's slot (D29): a fixed width from the first frame, so the search field beside it
-// does not move when the button arrives; it gives way before the search field and the sync badge
-// do, and a longer name is cut off inside it.
+// The space button (D29): the title on phones, the trailing end of the top bar from 600 px. It
+// gives way before the search field and the sync badge do, and a longer name is cut off in it.
 .space {
-  flex: 0 1 8rem;
+  flex: 0 1 auto;
   min-width: 0;
-  margin-left: 4px;
+  margin-right: auto;
 }
 
 .shell.wide .space {
-  flex-basis: 16rem;
-  margin-left: 0;
+  margin: 0 0 0 auto;
+  max-width: 16rem;
 }
 
-// The button's height, so the bar does not jump when it arrives.
+// Placeholders have the final size of what is deferred, so the bar does not jump when it arrives.
 .space-placeholder {
   height: 40px;
+  width: 8rem;
 }
 
-.search {
-  margin: 0 8px 0 12px;
-}
-
-// As tall as the search field (48 px, see search-field.scss).
+// As tall as the search field (48 px, see search-field.scss), and as wide as it will be.
 .search-placeholder {
+  flex: 1 1 0;
+  max-width: 28rem;
   height: 48px;
 }
 
-// As wide as the search field, too, so the bar does not reflow when it arrives.
-.shell.wide .search-placeholder {
-  flex: 1 1 0;
-  max-width: 28rem;
-}
-
-.spacer {
-  flex: 1;
+// The search icon button on phones.
+.search-button-placeholder {
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
 }
 
 .nav {

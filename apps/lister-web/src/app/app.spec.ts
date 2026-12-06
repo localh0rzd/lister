@@ -48,7 +48,7 @@ describe('App shell', () => {
     setup(false);
     const el = await render();
 
-    expect(el.querySelector('header')?.textContent).toContain('Lists');
+    expect(el.querySelector('header mat-toolbar')).not.toBeNull();
     expect(el.querySelector('lister-navigation-bar')).not.toBeNull();
     expect(el.querySelector('lister-navigation-rail')).toBeNull();
   });
@@ -94,10 +94,11 @@ describe('App shell', () => {
       setup(false);
       const el = await render(url);
 
-      expect(el.querySelector('header .search-placeholder') !== null).toBe(
-        shown,
-      );
-      expect(el.querySelector('header .spacer')).not.toBeNull();
+      // The space button is the bar's title (D29), so the placeholder of its slot is always there.
+      expect(el.querySelector('header .space-placeholder')).not.toBeNull();
+      expect(
+        el.querySelector('header .search-button-placeholder') !== null,
+      ).toBe(shown);
     },
   );
 

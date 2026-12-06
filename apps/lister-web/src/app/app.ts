@@ -63,13 +63,6 @@ export class App {
     const url = this.url();
     return url === null || isBarePath(url);
   });
-  /** The top app bar's title on phones: the current destination. */
-  protected readonly title = computed(
-    () =>
-      DESTINATIONS.find((d) => this.url()?.startsWith(d.path))?.label ??
-      'Lister',
-  );
-
   /** Lists and Runs (and their pages) have the search field in the app bar (D25). */
   protected readonly searchable = computed(() => {
     const url = this.url();

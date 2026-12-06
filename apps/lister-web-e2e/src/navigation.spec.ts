@@ -11,7 +11,10 @@ test.describe('navigation on a phone (375 px)', () => {
   }) => {
     await page.goto('/');
     await expect(page).toHaveURL(/\/lists$/);
-    await expect(page.getByRole('banner')).toContainText('Lists');
+    // The space button is the bar's title (D29).
+    await expect(
+      page.getByRole('banner').getByRole('button', { name: /^Space: / }),
+    ).toBeVisible();
     const nav = page.locator('lister-navigation-bar').getByRole('navigation', {
       name: 'Main',
     });
@@ -29,7 +32,6 @@ test.describe('navigation on a phone (375 px)', () => {
           nav.getByRole('link', { name: destination }),
         ).toHaveAttribute('aria-current', 'page');
         await expect(page).toHaveTitle(`${destination} · Lister`);
-        await expect(page.getByRole('banner')).toContainText(destination);
         await expectAccessible();
       });
     }

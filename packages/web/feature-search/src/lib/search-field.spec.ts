@@ -22,13 +22,15 @@ const run = (title: string, extra: Partial<Run> = {}): Run =>
 
 let db: LocalDb;
 
-async function show() {
+async function show(compact = false) {
   db = new LocalDb(`test-${newId()}`);
   await db.spaces.put(makeLocalSpace({ id: SPACE, name: 'Home' }));
   TestBed.configureTestingModule({
     providers: [provideRouter([]), { provide: LOCAL_DB, useValue: db }],
   });
   const fixture = TestBed.createComponent(SearchField);
+  fixture.componentRef.setInput('compact', compact);
+  fixture.detectChanges();
   const harness = await TestbedHarnessEnvironment.loader(fixture).getHarness(
     MatAutocompleteHarness,
   );
@@ -214,5 +216,65 @@ describe('SearchField (D25)', () => {
     );
     await fixture.whenStable();
     expect(await harness.getValue()).toBe('');
+  });
+
+  describe('compact (phones)', () => {
+    const host = (fixture: { nativeElement: HTMLElement }) =>
+      fixture.nativeElement;
+    const opener = (fixture: { nativeElement: HTMLElement }) =>
+      host(fixture).querySelector<HTMLButtonElement>('button.opener');
+    const back = (fixture: { nativeElement: HTMLElement }) =>
+      host(fixture).querySelector<HTMLButtonElement>(
+        'button[aria-label="Close search"]',
+      );
+    const isShown = (fixture: { nativeElement: HTMLElement }) =>
+      !host(fixture).querySelector('.view')?.classList.contains('closed');
+
+    it('shows a search button; it opens the field, focused, and the back arrow closes it', async () => {
+      const { fixture, harness } = await show(true);
+      expect(isShown(fixture)).toBe(false);
+      expect(opener(fixture)?.getAttribute('aria-label')).toBe('Search');
+      opener(fixture)?.click();
+      await fixture.whenStable();
+      expect(isShown(fixture)).toBe(true);
+      expect(opener(fixture)).toBeNull();
+      expect(document.activeElement).toBe(inputOf(host(fixture)));
+      await harness.enterText('abc');
+      back(fixture)?.click();
+      await fixture.whenStable();
+      expect(isShown(fixture)).toBe(false);
+      expect(document.activeElement).toBe(opener(fixture));
+      opener(fixture)?.click();
+      await fixture.whenStable();
+      expect(await harness.getValue()).toBe('');
+    });
+
+    it('closes on Escape and returns the focus to the button', async () => {
+      const { fixture } = await show(true);
+      opener(fixture)?.click();
+      await fixture.whenStable();
+      inputOf(host(fixture)).dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      );
+      await fixture.whenStable();
+      expect(isShown(fixture)).toBe(false);
+      expect(document.activeElement).toBe(opener(fixture));
+    });
+
+    it('closes when a result is chosen, and "/" opens it', async () => {
+      const { fixture, harness } = await show(true);
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const camping = list('Camping');
+      await db.lists.put(camping);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: '/' }));
+      await fixture.whenStable();
+      expect(isShown(fixture)).toBe(true);
+      await harness.enterText('camp');
+      await until(() => expect(options()).toHaveLength(1));
+      options()[0].click();
+      await fixture.whenStable();
+      expect(isShown(fixture)).toBe(false);
+      expect(document.activeElement).toBe(opener(fixture));
+    });
   });
 });

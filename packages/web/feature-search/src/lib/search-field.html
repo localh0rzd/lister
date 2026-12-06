@@ -1,15 +1,41 @@
-<mat-form-field subscriptSizing="dynamic" appearance="outline">
-  <mat-icon matPrefix aria-hidden="true">search</mat-icon>
-  <input
-    matInput
-    #field
-    placeholder="Search"
+@if (compact() && !searching()) {
+  <button
+    mat-icon-button
+    #opener
+    type="button"
+    class="opener"
     aria-label="Search"
-    [matAutocomplete]="resultList"
-    (input)="typed($event)"
-    (keydown.escape)="clear()"
-  />
-</mat-form-field>
+    (click)="show()"
+  >
+    <mat-icon aria-hidden="true">search</mat-icon>
+  </button>
+}
+<div class="view" [class.closed]="compact() && !searching()">
+  <mat-form-field subscriptSizing="dynamic" appearance="outline">
+    @if (compact()) {
+      <button
+        mat-icon-button
+        matPrefix
+        type="button"
+        aria-label="Close search"
+        (click)="close()"
+      >
+        <mat-icon aria-hidden="true">arrow_back</mat-icon>
+      </button>
+    } @else {
+      <mat-icon matPrefix aria-hidden="true">search</mat-icon>
+    }
+    <input
+      matInput
+      #field
+      placeholder="Search"
+      aria-label="Search"
+      [matAutocomplete]="resultList"
+      (input)="typed($event)"
+      (keydown.escape)="clear()"
+    />
+  </mat-form-field>
+</div>
 <mat-autocomplete
   #resultList="matAutocomplete"
   class="search-results"

@@ -9,25 +9,25 @@
     </lister-navigation-rail>
     <!-- Not a <header>: there is no page banner on wide screens. -->
     <div class="top-bar">
-      <!-- The space's slot has its width from the first frame, so the search field never moves. -->
+      @if (searchable()) {
+        @defer (on idle) {
+          <lister-search-field />
+        } @placeholder {
+          <!-- The field's size, so the page does not jump when it arrives. -->
+          <div class="search-placeholder"></div>
+        }
+      }
+      <!-- At the trailing end, so it never moves the search field (D29). -->
       @defer (on idle) {
         <lister-space-button class="space" />
       } @placeholder {
         <div class="space space-placeholder"></div>
       }
-      @if (searchable()) {
-        @defer (on idle) {
-          <lister-search-field />
-        } @placeholder {
-          <!-- The field's height, so the page does not jump when it arrives. -->
-          <div class="search-placeholder"></div>
-        }
-      }
     </div>
   } @else {
     <header class="top-bar">
       <mat-toolbar>
-        <span class="brand">{{ title() }}</span>
+        <!-- The space button is the bar's title on phones (D29). -->
         @defer (on idle) {
           <lister-space-button class="space" />
         } @placeholder {
@@ -35,12 +35,10 @@
         }
         @if (searchable()) {
           @defer (on idle) {
-            <lister-search-field class="search" />
+            <lister-search-field [compact]="true" />
           } @placeholder {
-            <span class="search spacer search-placeholder"></span>
+            <span class="search-button-placeholder"></span>
           }
-        } @else {
-          <span class="spacer"></span>
         }
         @defer (on idle) {
           <lister-sync-indicator />
