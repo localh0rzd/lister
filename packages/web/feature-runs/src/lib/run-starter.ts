@@ -30,14 +30,15 @@ export class RunStarter {
   }
 
   /** "New run": an empty ad-hoc run (R8). */
-  async adHoc(title: string): Promise<void> {
-    await this.start(title, null, []);
+  async adHoc(title: string, persistent = false): Promise<void> {
+    await this.start(title, null, [], persistent);
   }
 
   private async start(
     title: string,
     sourceListId: string | null,
     items: ReturnType<typeof runItemsFromList>,
+    persistent = false,
   ): Promise<void> {
     if (this.starting) return;
     this.starting = true;
@@ -45,7 +46,7 @@ export class RunStarter {
       const id = newId();
       const started = await this.changes.apply({
         name: 'run.start',
-        args: { id, title, sourceListId, items },
+        args: { id, title, sourceListId, items, persistent },
       });
       if (started) await this.router.navigate(['/runs', id]);
     } finally {

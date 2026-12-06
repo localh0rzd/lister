@@ -36,12 +36,19 @@
             }
           }
           <a class="title" [routerLink]="entry.run.id">{{ entry.run.title }}</a>
+          @if (entry.run.persistent) {
+            <span class="kept" role="img" aria-label="Kept run">
+              <mat-icon aria-hidden="true">repeat</mat-icon>
+            </span>
+          }
         </div>
-        <mat-progress-bar
-          mode="determinate"
-          [value]="entry.percent"
-          [attr.aria-label]="'Progress of ' + entry.run.title"
-        />
+        @if (entry.total > 0) {
+          <mat-progress-bar
+            mode="determinate"
+            [value]="entry.percent"
+            [attr.aria-label]="'Progress of ' + entry.run.title"
+          />
+        }
         <span class="hint">{{ entry.text }}</span>
       </li>
     }

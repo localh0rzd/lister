@@ -653,6 +653,123 @@ describe('RunPage', () => {
     ]);
   });
 
+  describe('a kept run', () => {
+    const kept = { ...alps, persistent: true };
+    beforeEach(async () => {
+      await db.runs.put(kept);
+    });
+
+    it('is cleared by the last check: the page stays, and Undo restores the batch', async () => {
+      const tent = runItem('Tent', 'a0', { state: 'checked' });
+      const stove = runItem('Stove', 'a1');
+      await db.runItems.bulkPut([tent, stove]);
+      // What the server's clearing leaves: the batch removed, marked with the mutation's id.
+      notify.mockImplementation(async () => {
+        await db.runItems.bulkPut(
+          [tent, stove].map((item) => ({
+            ...item,
+            deletedAt: 9,
+            clearedBy: 'clear-1',
+          })),
+        );
+        return 'action';
+      });
+      const page = await render();
+      await page.settle(() => expect(page.checkbox('Stove')).toBeTruthy());
+
+      page.checkbox('Stove').click();
+
+      await page.settle(() => expect(requests).toHaveLength(2));
+      expect(notify).toHaveBeenCalledWith(
+        expect.objectContaining({ message: '“Alps” cleared', action: 'Undo' }),
+      );
+      expect(requests[0].args).toEqual({ id: stove.id, state: 'checked' });
+      expect(requests[1]).toMatchObject({
+        name: 'run.restoreCleared',
+        args: { runId: alps.id, clearedBy: 'clear-1', itemId: stove.id },
+      });
+      expect(page.navigate).not.toHaveBeenCalled();
+    });
+
+    it('is cleared by removing its last unchecked item; Undo restores the batch, then the item', async () => {
+      const tent = runItem('Tent', 'a0', { state: 'checked' });
+      const stove = runItem('Stove', 'a1');
+      await db.runItems.bulkPut([tent, stove]);
+      notify.mockImplementation(async () => {
+        await db.runItems.update(tent.id, { deletedAt: 9, clearedBy: 'c-1' });
+        return 'action';
+      });
+      const page = await render();
+      await page.settle(() => expect(page.checkbox('Stove')).toBeTruthy());
+
+      await (
+        page.fixture.componentInstance as unknown as {
+          remove(item: RunItem): Promise<void>;
+        }
+      ).remove(stove);
+
+      await page.settle(() => expect(requests).toHaveLength(3));
+      expect(notify).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: 'Removed “Stove”: “Alps” cleared',
+        }),
+      );
+      expect(requests.map((r) => r.name)).toEqual([
+        'runItem.remove',
+        'run.restoreCleared',
+        'runItem.restore',
+      ]);
+      expect(requests[1].args).toMatchObject({ itemId: tent.id });
+    });
+
+    it('turns "Keep this run" off with one change, and on again', async () => {
+      await db.runItems.put(runItem('Tent', 'a0'));
+      const page = await render();
+      const loader = TestbedHarnessEnvironment.documentRootLoader(page.fixture);
+      const open = async () => {
+        const trigger = page.element.querySelector<HTMLElement>(
+          'button[aria-label="More for this run"]',
+        );
+        trigger?.click();
+        return loader.getHarness(MatMenuHarness.with({}));
+      };
+
+      await (await open()).clickItem({ text: /Keep this run/ });
+      await page.settle(() => expect(requests).toHaveLength(1));
+      expect(requests[0]).toMatchObject({
+        name: 'run.update',
+        args: { id: alps.id, patch: { persistent: false } },
+      });
+    });
+
+    it('finishes an all-done run when turned off, with Undo that restores and keeps it', async () => {
+      await db.runItems.put(runItem('Tent', 'a0', { state: 'checked' }));
+      notify.mockResolvedValue('action');
+      const page = await render();
+      const loader = TestbedHarnessEnvironment.documentRootLoader(page.fixture);
+      page.element
+        .querySelector<HTMLElement>('button[aria-label="More for this run"]')
+        ?.click();
+      const menu = await loader.getHarness(MatMenuHarness.with({}));
+
+      await menu.clickItem({ text: /Keep this run/ });
+
+      await page.settle(() => expect(requests).toHaveLength(3));
+      expect(notify).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'Finished “Alps”', action: 'Undo' }),
+      );
+      expect(requests.map((r) => r.name)).toEqual([
+        'run.update',
+        'run.restore',
+        'run.update',
+      ]);
+      expect(requests[2].args).toEqual({
+        id: alps.id,
+        patch: { persistent: true },
+      });
+    });
+  });
+
   it('goes back to the Runs page once the run is finished, also by someone else', async () => {
     await db.runItems.put(runItem('Tent', 'a0'));
     const page = await render();

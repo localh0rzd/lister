@@ -90,4 +90,30 @@ describe('SpaceChanges', () => {
       expect.objectContaining({ name: 'item.restore' }),
     ]);
   });
+
+  it('works out the undo changes when Undo is tapped, if given a function', async () => {
+    const { changes, mutate, notify } = setup('space-1');
+    notify.mockResolvedValueOnce('action' as never);
+    await changes.withUndo(
+      { name: 'item.delete', args: { id: 'i1' } },
+      'Deleted “Tent”',
+      async () => [
+        { name: 'item.restore', args: { id: 'i1' } },
+        { name: 'item.restore', args: { id: 'i2' } },
+      ],
+    );
+    expect(mutate).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not work out the undo changes when Undo is not tapped', async () => {
+    const { changes, mutate } = setup('space-1');
+    const undo = vi.fn(async () => []);
+    await changes.withUndo(
+      { name: 'item.delete', args: { id: 'i1' } },
+      'Deleted “Tent”',
+      undo,
+    );
+    expect(undo).not.toHaveBeenCalled();
+    expect(mutate).toHaveBeenCalledTimes(1);
+  });
 });

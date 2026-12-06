@@ -49,6 +49,19 @@
         <mat-icon>playlist_add_check</mat-icon>
         <span>Save as list</span>
       </button>
+      <button
+        mat-menu-item
+        type="button"
+        role="menuitemcheckbox"
+        [attr.aria-checked]="v.run.persistent"
+        (click)="toggleKeep()"
+      >
+        <mat-icon>repeat</mat-icon>
+        <span>Keep this run</span>
+        @if (v.run.persistent) {
+          <mat-icon class="menu-check" aria-hidden="true">check</mat-icon>
+        }
+      </button>
       <button mat-menu-item type="button" (click)="print()">
         <mat-icon>print</mat-icon>
         <span>Print</span>

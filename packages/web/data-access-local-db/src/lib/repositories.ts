@@ -286,6 +286,8 @@ export class Repositories {
           .where('runId')
           .anyOf(runs.map((run) => run.id))
           .each((item) => {
+            // Items a persistent run cleared are not what finished it (D30).
+            if (item.clearedBy) return;
             const of = runItems.get(item.runId);
             if (of) of.push(item);
             else runItems.set(item.runId, [item]);
@@ -333,7 +335,13 @@ export class Repositories {
       return async () => {
         const runs = (await this.db.runs.where('spaceId').equals(id).toArray())
           .filter((run) => run.deletedAt === null && run.finishedAt === null)
-          .sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : -1));
+          // Persistent runs first (D30), then newest first.
+          .sort(
+            (a, b) =>
+              Number(!!b.persistent) - Number(!!a.persistent) ||
+              b.createdAt - a.createdAt ||
+              (a.id < b.id ? 1 : -1),
+          );
         const items = await this.db.runItems
           .where('runId')
           .anyOf(runs.map((run) => run.id))
@@ -373,6 +381,22 @@ export class Repositories {
           ),
         );
     });
+  }
+
+  /**
+   * The mutation that last cleared a persistent run's items (D30), for Undo: the `clearedBy` of
+   * the most recently removed cleared item. `undefined` when nothing of the run is cleared.
+   */
+  async lastClearOfRun(runId: string): Promise<string | undefined> {
+    const items = await this.db.runItems.where('runId').equals(runId).toArray();
+    let last: RunItem | undefined;
+    for (const item of items)
+      if (
+        item.clearedBy &&
+        (!last || (item.deletedAt ?? 0) > (last.deletedAt ?? 0))
+      )
+        last = item;
+    return last?.clearedBy ?? undefined;
   }
 
   /** One run item by id, removed or not (`undefined` if it doesn't exist here). */

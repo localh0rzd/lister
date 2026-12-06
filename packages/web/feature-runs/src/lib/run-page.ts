@@ -23,7 +23,8 @@ import { Router, RouterLink } from '@angular/router';
 import {
   type RunItem,
   type RunItemState,
-  isRunFinished,
+  lastCheckedItem,
+  runOutcome,
   newId,
   positionForSortedInsert,
   runItemsFromList,
@@ -271,7 +272,7 @@ export class RunPage {
       name: 'runItem.setState',
       args: { id: item.id, state: item.state },
     };
-    const finishes = this.finishes((items) =>
+    const outcome = this.outcomeOf((items) =>
       items.map((i) => (i.id === item.id ? { ...i, state } : i)),
     );
     const sent: SentState = {
@@ -281,9 +282,21 @@ export class RunPage {
       box,
     };
     this.sentStates.set(item.id, sent);
-    const applied = finishes
-      ? await this.finish(change, undo)
-      : await this.changes.apply(change);
+    const applied =
+      outcome === 'finished'
+        ? await this.finish(change, undo)
+        : outcome === 'cleared'
+          ? await this.clear(
+              change,
+              (title) => `“${title}” cleared`,
+              (runId, clearedBy) => [
+                {
+                  name: 'run.restoreCleared',
+                  args: { runId, clearedBy, itemId: item.id },
+                },
+              ],
+            )
+          : await this.changes.apply(change);
     if (applied) sent.written = true;
     if (applied || this.sentStates.get(item.id) !== sent) return;
     // Refused: nothing was written, so the data is what the box should show.
@@ -454,21 +467,42 @@ export class RunPage {
       name: 'runItem.remove',
       args: { id: item.id },
     };
-    // Removing the last unchecked item finishes the run, too.
-    const finishes = this.finishes((items) =>
+    // Removing the last unchecked item finishes or clears the run, too.
+    const outcome = this.outcomeOf((items) =>
       items.filter((i) => i.id !== item.id),
     );
-    if (finishes) this.finishedHere = true;
     const view = this.view();
-    const message =
-      finishes && view.kind === 'ready'
-        ? `Removed “${item.title}”: “${view.run.title}” is finished`
-        : `Removed “${item.title}”`;
-    const applied = await this.changes.withUndo(change, message, {
+    const restore: SpaceChange = {
       name: 'runItem.restore',
       args: { id: item.id },
-    });
-    if (finishes && !applied) this.finishedHere = false;
+    };
+    if (view.kind === 'ready' && outcome === 'cleared') {
+      // Undo brings the cleared items back (the one checked last open again), then this one.
+      const last = lastCheckedItem(view.items.filter((i) => i.id !== item.id));
+      await this.clear(
+        change,
+        (title) => `Removed “${item.title}”: “${title}” cleared`,
+        (runId, clearedBy) => [
+          ...(last
+            ? [
+                {
+                  name: 'run.restoreCleared' as const,
+                  args: { runId, clearedBy, itemId: last.id },
+                },
+              ]
+            : []),
+          restore,
+        ],
+      );
+      return;
+    }
+    if (outcome === 'finished') this.finishedHere = true;
+    const message =
+      outcome === 'finished' && view.kind === 'ready'
+        ? `Removed “${item.title}”: “${view.run.title}” is finished`
+        : `Removed “${item.title}”`;
+    const applied = await this.changes.withUndo(change, message, restore);
+    if (outcome === 'finished' && !applied) this.finishedHere = false;
   }
 
   /** Adds the typed item (Enter or the + button); an identical item is merged (D16). */
@@ -627,10 +661,16 @@ export class RunPage {
     });
   }
 
-  /** Whether the run, now active, would be finished after `change` to its items. */
-  private finishes(change: (items: RunItem[]) => RunItem[]): boolean {
+  /**
+   * What `change` to its items would do to the run, now active (D30): finish it, clear it (a
+   * kept run) or leave it open. `persistent` overrides the run's own setting.
+   */
+  private outcomeOf(
+    change: (items: RunItem[]) => RunItem[],
+    persistent?: boolean,
+  ): 'open' | 'finished' | 'cleared' {
     const view = this.view();
-    if (view.kind !== 'ready') return false;
+    if (view.kind !== 'ready') return 'open';
     // Still showing the state from before: count the one sent instead. The effect in the
     // constructor forgets sent states, since it also puts their boxes back.
     const items = view.items.map((item) => {
@@ -639,7 +679,10 @@ export class RunPage {
         ? { ...item, state: sent.to }
         : item;
     });
-    return isRunFinished(change(items));
+    return runOutcome(
+      { persistent: persistent ?? view.run.persistent },
+      change(items),
+    );
   }
 
   /**
@@ -668,5 +711,49 @@ export class RunPage {
     );
     if (!applied) this.finishedHere = false;
     return applied;
+  }
+
+  /**
+   * A change that clears a kept run (D30): its items go, the page stays, and the notice says so
+   * with Undo. `undoSteps` makes Undo's changes from the mutation that cleared the items, which
+   * the local data knows by then.
+   */
+  private async clear(
+    change: SpaceChange,
+    message: (title: string) => string,
+    undoSteps: (runId: string, clearedBy: string) => SpaceChange[],
+  ): Promise<boolean> {
+    const view = this.view();
+    if (view.kind !== 'ready') return false;
+    const { id: runId, title } = view.run;
+    return this.changes.withUndo(change, message(title), async () => {
+      const clearedBy = await this.repositories.lastClearOfRun(runId);
+      return clearedBy ? undoSteps(runId, clearedBy) : [];
+    });
+  }
+
+  /** "Keep this run" in the menu (D30). Turning it off can finish the run: like any finish. */
+  protected async toggleKeep(): Promise<void> {
+    const view = this.view();
+    if (view.kind !== 'ready') return;
+    const { id, persistent } = view.run;
+    const change: SpaceChange = {
+      name: 'run.update',
+      args: { id, patch: { persistent: !persistent } },
+    };
+    if (persistent && this.outcomeOf((items) => items, false) === 'finished') {
+      this.finishedHere = true;
+      const applied = await this.changes.withUndo(
+        change,
+        `Finished “${view.run.title}”`,
+        async () => [
+          { name: 'run.restore', args: { id } },
+          { name: 'run.update', args: { id, patch: { persistent: true } } },
+        ],
+      );
+      if (!applied) this.finishedHere = false;
+      return;
+    }
+    await this.changes.apply(change);
   }
 }

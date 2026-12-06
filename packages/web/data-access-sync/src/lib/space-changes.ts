@@ -37,12 +37,13 @@ export class SpaceChanges {
 
   /**
    * Applies a change; if the user taps Undo on the notice, applies `undo`. Resolves `false` at
-   * once when the change isn't applied, otherwise `true` once the notice is gone.
+   * once when the change isn't applied, otherwise `true` once the notice is gone. `undo` can be
+   * a function that works out the changes when Undo is tapped (e.g. needing ids the change made).
    */
   async withUndo(
     change: SpaceChange,
     message: string,
-    undo: SpaceChange,
+    undo: SpaceChange | (() => Promise<SpaceChange[]>),
   ): Promise<boolean> {
     if (!(await this.apply(change))) return false;
     const outcome = await this.notifier.notify({
@@ -50,7 +51,9 @@ export class SpaceChanges {
       action: 'Undo',
       duration: NOTICE_DURATION_MS,
     });
-    if (outcome === 'action') await this.apply(undo);
+    if (outcome !== 'action') return true;
+    for (const step of typeof undo === 'function' ? await undo() : [undo])
+      await this.apply(step);
     return true;
   }
 

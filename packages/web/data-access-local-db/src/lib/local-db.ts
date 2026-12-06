@@ -94,7 +94,7 @@ export interface MetaEntry {
  * the same change (CLAUDE.md). Version 1 matches server migrations 0000–0001; version 2 adds the
  * client-only `rejections` table; version 3 indexes spaces by name; version 4 matches migration
  * 0002 (includes), version 5 migration 0003 (runs) and version 6 migration 0004
- * (`mergedInto`), version 9 migration 0013 (include exceptions); each forces a snapshot.
+ * (`mergedInto`), version 9 migration 0013 (include exceptions) and version 10 migration 0014 (persistent runs); each forces a snapshot.
  * Tombstones are stored like other rows; queries leave them out (`deletedAt` can't be indexed
  * while it's null).
  */
@@ -170,6 +170,11 @@ export class LocalDb extends Dexie {
         includeExceptions: 'id, spaceId, includeId',
         serverIncludeExceptions: 'id, spaceId, includeId',
       })
+      .upgrade((tx) => tx.table('syncState').clear());
+    // Server migration 0014: runs' `persistent` and run items' `clearedBy` (D30; new synced
+    // fields: snapshot).
+    this.version(10)
+      .stores({})
       .upgrade((tx) => tx.table('syncState').clear());
   }
 

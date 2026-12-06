@@ -1,0 +1,25 @@
+<h2 mat-dialog-title>New run</h2>
+<form novalidate (submit)="save($event)">
+  <mat-dialog-content>
+    <mat-form-field class="field">
+      <mat-label>Title</mat-label>
+      <input matInput [formField]="runForm.title" cdkFocusInitial />
+      @if (runForm.title().touched() && runForm.title().errors()[0]; as error) {
+        <mat-error>{{ error.message }}</mat-error>
+      }
+    </mat-form-field>
+    <mat-checkbox
+      [checked]="persistent()"
+      (change)="persistent.set($event.checked)"
+      >Keep this run</mat-checkbox
+    >
+    <p class="hint">
+      A kept run stays, empty, when everything is checked off, ready for next
+      time.
+    </p>
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button matButton type="button" mat-dialog-close>Cancel</button>
+    <button matButton="filled" type="submit">Start</button>
+  </mat-dialog-actions>
+</form>

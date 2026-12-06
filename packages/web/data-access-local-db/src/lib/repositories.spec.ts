@@ -64,8 +64,8 @@ const titles = (state: QueryState<{ title: string }[]>) =>
   valueOf(state)?.map((r) => r.title);
 
 describe('LocalDb', () => {
-  it('has the tables of schema version 9', () => {
-    expect(db.verno).toBe(9);
+  it('has the tables of schema version 10', () => {
+    expect(db.verno).toBe(10);
     expect(db.tables.map((t) => t.name).sort()).toEqual([
       'includeExceptions',
       'includes',
@@ -571,6 +571,40 @@ describe('Repositories.trashOfSpace', () => {
     });
   });
 
+  it('leaves the items a kept run cleared out of who finished it', async () => {
+    const done = run('Alps', { finishedAt: NOW - DAY, updatedBy: 'u-9' });
+    await db.runs.put(done);
+    await db.runItems.bulkPut([
+      runItem(done.id, 'Tent', 'a0', {
+        state: 'checked',
+        stateBy: 'u-7',
+        stateAt: NOW - DAY,
+      }),
+      // Cleared earlier, with the same stamp by chance: not what finished the run.
+      runItem(done.id, 'Milk', 'a1', {
+        state: 'checked',
+        stateBy: 'u-1',
+        stateAt: NOW - DAY,
+        deletedAt: NOW - 5 * DAY,
+        clearedBy: 'c-1',
+      }),
+    ]);
+    const trash = TestBed.runInInjectionContext(() =>
+      repositories.trashOfSpace(
+        () => SPACE,
+        () => NOW,
+      ),
+    );
+
+    await vi.waitFor(() => {
+      TestBed.tick();
+      const entries = valueOf(trash()) ?? [];
+      expect(entries).toHaveLength(1);
+      expect(entries[0]).toMatchObject({ itemCount: 1 });
+      expect(trashedBy(entries[0])).toBe('u-7');
+    });
+  });
+
   it('lists runs finished within 30 days, not active, old or deleted ones', async () => {
     // u-7's check finished it; u-9 renamed it afterwards, which doesn't make u-9 the finisher.
     const done = run('Alps', { finishedAt: NOW - DAY, updatedBy: 'u-9' });
@@ -662,6 +696,38 @@ const runItem = (
 ): RunItem => makeRunItem({ spaceId: SPACE, runId, title, position, ...extra });
 
 describe('Repositories.activeRunsOfSpace', () => {
+  it('lists kept runs first, then the others newest first', async () => {
+    const kept = run('Kept', { createdAt: 1, persistent: true });
+    const newer = run('Newer', { createdAt: 3 });
+    const older = run('Older', { createdAt: 2 });
+    await db.runs.bulkPut([older, newer, kept]);
+    const runs = TestBed.runInInjectionContext(() =>
+      repositories.activeRunsOfSpace(() => SPACE),
+    );
+    await vi.waitFor(() => {
+      TestBed.tick();
+      expect(valueOf(runs())?.map((s) => s.run.title)).toEqual([
+        'Kept',
+        'Newer',
+        'Older',
+      ]);
+    });
+  });
+
+  it('knows the mutation that last cleared a run, for Undo', async () => {
+    const kept = run('Kept', { persistent: true });
+    await db.runs.put(kept);
+    await db.runItems.bulkPut([
+      runItem(kept.id, 'Old', 'a0', { deletedAt: 5, clearedBy: 'c-1' }),
+      runItem(kept.id, 'A', 'a1', { deletedAt: 9, clearedBy: 'c-2' }),
+      runItem(kept.id, 'B', 'a2', { deletedAt: 9, clearedBy: 'c-2' }),
+      runItem(kept.id, 'Removed', 'a3', { deletedAt: 12 }),
+    ]);
+
+    expect(await repositories.lastClearOfRun(kept.id)).toBe('c-2');
+    expect(await repositories.lastClearOfRun('nothing')).toBeUndefined();
+  });
+
   it('lists active runs newest first with progress, never finished, deleted or other spaces’ runs', async () => {
     const older = run('Older', { createdAt: 1 });
     const newer = run('Newer', { createdAt: 2 });

@@ -9,13 +9,13 @@ import {
   Repositories,
   valueOf,
 } from '@lister/web/data-access-local-db';
-import {
-  ListAvatar,
-  LoadingHint,
-  TitleDialog,
-  type TitleDialogData,
-} from '@lister/web/ui';
+import { ListAvatar, LoadingHint } from '@lister/web/ui';
 import { firstValueFrom } from 'rxjs';
+import {
+  NewRunDialog,
+  type NewRunDialogData,
+  type NewRunDialogResult,
+} from './new-run-dialog';
 import { progressText, runTitle } from './run-sections';
 import { RunStarter } from './run-starter';
 
@@ -62,7 +62,10 @@ export class RunsPage {
       runs: runs.value.map((summary) => ({
         ...summary,
         source: sources.get(summary.run.sourceListId ?? ''),
-        text: progressText(summary),
+        text:
+          summary.run.persistent && summary.total === 0
+            ? 'Nothing here yet'
+            : progressText(summary),
         percent:
           summary.total === 0
             ? 0
@@ -72,14 +75,15 @@ export class RunsPage {
   });
 
   protected async create(): Promise<void> {
-    const ref = this.dialog.open<TitleDialog, TitleDialogData, string>(
-      TitleDialog,
-      {
-        data: { heading: 'New run', confirm: 'Start', title: runTitle(null) },
-        autoFocus: 'first-tabbable',
-      },
-    );
-    const title = await firstValueFrom(ref.afterClosed());
-    if (title) await this.starter.adHoc(title);
+    const ref = this.dialog.open<
+      NewRunDialog,
+      NewRunDialogData,
+      NewRunDialogResult
+    >(NewRunDialog, {
+      data: { title: runTitle(null) },
+      autoFocus: 'first-tabbable',
+    });
+    const result = await firstValueFrom(ref.afterClosed());
+    if (result) await this.starter.adHoc(result.title, result.persistent);
   }
 }

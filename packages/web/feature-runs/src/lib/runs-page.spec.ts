@@ -126,6 +126,28 @@ describe('RunsPage', () => {
     expect(page.element.textContent).not.toContain('Finished');
   });
 
+  it('pins kept runs above the others with an icon; an empty one says so and has no progress bar', async () => {
+    await withSpace();
+    const groceries = run('Groceries', { createdAt: 1, persistent: true });
+    const alps = run('Alps', { createdAt: 2 });
+    await db.runs.bulkPut([alps, groceries]);
+    await db.runItems.put(runItem(alps.id, 'checked'));
+    const page = await render();
+    await page.settle(() =>
+      expect(
+        [...page.element.querySelectorAll('.runs .title')].map((a) =>
+          a.textContent?.trim(),
+        ),
+      ).toEqual(['Groceries', 'Alps']),
+    );
+    const [first, second] = [...page.element.querySelectorAll('.runs .row')];
+    expect(first.querySelector('[aria-label="Kept run"]')).not.toBeNull();
+    expect(first.querySelector('mat-progress-bar')).toBeNull();
+    expect(first.textContent).toContain('Nothing here yet');
+    expect(second.querySelector('[aria-label="Kept run"]')).toBeNull();
+    expect(second.querySelector('mat-progress-bar')).not.toBeNull();
+  });
+
   it("shows the source list's colour and icon as they are now, and nothing for an ad-hoc run (D26)", async () => {
     await withSpace();
     const camping: List = makeList({
@@ -177,7 +199,7 @@ describe('RunsPage', () => {
   it('starts an empty ad-hoc run from New run and opens it', async () => {
     await withSpace();
     const page = await render();
-    dialogAnswer = 'Groceries';
+    dialogAnswer = { title: 'Groceries', persistent: true };
     await page.settle(() =>
       expect(page.element.querySelector('.fab')).not.toBeNull(),
     );
@@ -185,12 +207,17 @@ describe('RunsPage', () => {
 
     await page.settle(() => expect(requests).toHaveLength(1));
     expect(open.mock.calls[0][1]).toMatchObject({
-      data: { heading: 'New run', confirm: 'Start' },
+      data: { title: expect.any(String) },
     });
     const [request] = requests;
     expect(request).toMatchObject({
       name: 'run.start',
-      args: { title: 'Groceries', sourceListId: null, items: [] },
+      args: {
+        title: 'Groceries',
+        sourceListId: null,
+        items: [],
+        persistent: true,
+      },
     });
     await page.settle(() =>
       expect(page.navigate).toHaveBeenCalledWith([
