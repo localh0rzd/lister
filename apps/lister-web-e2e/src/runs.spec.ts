@@ -239,3 +239,38 @@ test('two people check items in the same run live, and both see it disappear whe
   await expect(a.getByText(`“${runTitle}” is finished`)).toBeVisible();
   await b.context().close();
 });
+
+test('delete a run from its menu: gone on a second device, Undo brings it back', async ({
+  page: a,
+  browser,
+}) => {
+  test.setTimeout(60_000);
+  const title = unique('Weekend');
+  await a.goto('/runs');
+  await a.getByRole('button', { name: 'New run' }).click();
+  const dialog = a.getByRole('dialog', { name: 'New run' });
+  await dialog.getByLabel('Title').fill(title);
+  await dialog.getByRole('button', { name: 'Start' }).click();
+  await addItem(a, 'Tent');
+  await synced(a);
+
+  const b = await otherDevice(browser);
+  await b.goto('/runs');
+  await expect(runLink(b, title)).toBeVisible();
+
+  await test.step('Delete run opens Runs and the run is gone on both devices', async () => {
+    await a.getByRole('button', { name: 'More for this run' }).click();
+    await a.getByRole('menuitem', { name: 'Delete run' }).click();
+    await expect(a).toHaveURL(/\/runs$/);
+    await expect(a.getByText(`Deleted “${title}”`)).toBeVisible();
+    await expect(runLink(a, title)).toHaveCount(0);
+    await expect(runLink(b, title)).toHaveCount(0);
+  });
+
+  await test.step('Undo brings it back on both devices', async () => {
+    await a.getByRole('button', { name: 'Undo' }).click();
+    await expect(runLink(a, title)).toBeVisible();
+    await expect(runLink(b, title)).toBeVisible();
+  });
+  await b.context().close();
+});

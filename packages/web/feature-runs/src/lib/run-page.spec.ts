@@ -769,6 +769,49 @@ describe('RunPage', () => {
     });
   });
 
+  describe('Delete run', () => {
+    async function openMenu() {
+      const page = await render();
+      const loader = TestbedHarnessEnvironment.documentRootLoader(page.fixture);
+      page.element
+        .querySelector<HTMLElement>('button[aria-label="More for this run"]')
+        ?.click();
+      return { page, menu: await loader.getHarness(MatMenuHarness.with({})) };
+    }
+
+    it('deletes the run with Undo that undeletes it, and opens Runs', async () => {
+      notify.mockResolvedValue('action');
+      const { page, menu } = await openMenu();
+
+      await menu.clickItem({ text: /Delete run/ });
+
+      await page.settle(() => expect(requests).toHaveLength(2));
+      expect(notify).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'Deleted “Alps”', action: 'Undo' }),
+      );
+      expect(requests[0]).toMatchObject({
+        name: 'run.delete',
+        args: { id: alps.id },
+      });
+      expect(requests[1]).toMatchObject({
+        name: 'run.undelete',
+        args: { id: alps.id },
+      });
+      expect(page.navigate).toHaveBeenCalledWith(['/runs']);
+    });
+
+    it('is there for a run that is not kept, too', async () => {
+      await db.runs.put({ ...alps, persistent: false });
+      const { page, menu } = await openMenu();
+
+      await menu.clickItem({ text: /Delete run/ });
+
+      await page.settle(() =>
+        expect(requests[0]).toMatchObject({ name: 'run.delete' }),
+      );
+    });
+  });
+
   it('goes back to the Runs page once the run is finished, also by someone else', async () => {
     await db.runItems.put(runItem('Tent', 'a0'));
     const page = await render();

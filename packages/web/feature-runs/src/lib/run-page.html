@@ -68,6 +68,10 @@
         <mat-icon>print</mat-icon>
         <span>Print</span>
       </button>
+      <button mat-menu-item type="button" (click)="deleteRun()">
+        <mat-icon>delete</mat-icon>
+        <span>Delete run</span>
+      </button>
     </mat-menu>
   </div>
   <lister-print-sheet [title]="v.run.title" [groups]="printGroups()" />

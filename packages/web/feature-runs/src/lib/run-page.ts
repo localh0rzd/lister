@@ -726,6 +726,21 @@ export class RunPage {
     );
   }
 
+  /** "Delete run" in the menu: leaves Runs at once; Undo brings it back (D32). */
+  protected async deleteRun(): Promise<void> {
+    const view = this.view();
+    if (view.kind !== 'ready') return;
+    const { id, title } = view.run;
+    // `withUndo` resolves once the notice is gone: leave the page meanwhile, not after.
+    const deleted = this.changes.withUndo(
+      { name: 'run.delete', args: { id } },
+      `Deleted “${title}”`,
+      { name: 'run.undelete', args: { id } },
+    );
+    await this.router.navigate(['/runs']);
+    await deleted;
+  }
+
   /** "Keep this run" in the menu (D30). Turning it off can finish the run: like any finish. */
   protected async toggleKeep(): Promise<void> {
     const view = this.view();
