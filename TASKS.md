@@ -46,6 +46,29 @@ Milestones: **M1** Foundations · **M2** Sync walking skeleton · **M3** Composi
 
 ## Backlog
 
+### T-079 — Find the causes of the e2e specs that still fail now and then under load
+
+- Milestone: none (found in the T-077 review, 2026-12-06)
+- Area: web
+- Priority: normal
+- Depends on: —
+- Decisions: —
+- Done when:
+  - sync.spec.ts "a run item removed while edited says so, and is restored from there": the cause
+    of device B not showing the note is found. B applied the poke with A's `runItem.update`
+    (v344), but the page did not show the note for more than 10 s. If it is an app bug, it gets a
+    fix and a test of its own.
+  - The same for diagnostic-log.spec.ts "exports connect, disconnect and reconnect entries, then clears them", search.spec.ts "the page does not
+    jump when the search field arrives" and lists.spec.ts "a long-press shows the full title, and
+    swiping on it still scrolls", or each is shown to be reliable under `--repeat-each` load.
+  - No retries and no longer timeouts.
+- Notes:
+  - Evidence and a probe that dumps both devices' IndexedDB rows, outbox and diagnostics log on
+    failure: `tmp/reviews/T-077.md` (findings 3–4) and `tmp/reviews/T-077-probe/`.
+  - The sync failure showed in 2 of 3 stress runs (all suites `--repeat-each`), never alone.
+  - Still open: whether B's row lacks the note (for example the dialog's patch lost it on Restore)
+    or has it while the run page's `liveQuerySignal` stays stale.
+
 ### T-078 — Delete a run from its menu
 
 - Milestone: none (found in the T-075 review, 2026-12-06)

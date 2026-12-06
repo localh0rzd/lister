@@ -59,8 +59,8 @@ export default defineConfig({
       testIgnore: /\.(pwa|firefox)\.spec\.ts$/,
     },
     {
-      // *.firefox.spec.ts: printing through Firefox's real print path, silently to a PDF. One
-      // test only, since every worker's browser writes to the same file.
+      // *.firefox.spec.ts: printing through Firefox's real print path, silently to a PDF. Its
+      // tests run in order in one worker, since every browser writes to the same file.
       name: 'firefox-print',
       use: {
         ...devices['Desktop Firefox'],
