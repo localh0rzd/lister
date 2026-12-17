@@ -85,6 +85,24 @@ for (const [device, viewport] of [
           .click();
       });
 
+      await test.step('"Group by list" off shows one plain list (D33)', async () => {
+        const group = page.getByRole('switch', { name: 'Group by list' });
+        await group.click();
+        await expect(
+          page.getByRole('heading', { level: 2, name: trip }),
+        ).toHaveCount(0);
+        await expect(page.getByText(`Also from ${basics}`)).toHaveCount(0);
+        await expect(page.locator('.item .title')).toHaveText([
+          'Tent',
+          'Headlamp',
+          'Socks',
+        ]);
+        await group.click();
+        await expect(
+          page.getByRole('heading', { level: 2, name: trip }),
+        ).toBeVisible();
+      });
+
       await test.step('item details show who changed it last', async () => {
         await page.getByRole('button', { name: 'More for Tent' }).click();
         await page.getByRole('menuitem', { name: 'Edit' }).click();

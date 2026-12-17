@@ -59,6 +59,7 @@ import { NOTICE_DURATION_MS, Notifier } from '@lister/web/util-notify';
 import { firstValueFrom } from 'rxjs';
 import { AddItemOrderPreference } from './add-item-order-preference';
 import { DoneSectionPreference } from './done-section-preference';
+import { GroupByListPreference } from './group-by-list-preference';
 import { layoutRun, progressText } from './run-sections';
 
 /** A state set here: what the item had (`from`, `stateAt`), what was sent, and the box clicked. */
@@ -115,6 +116,7 @@ export class RunPage {
   private readonly space = inject(CurrentSpace);
   private readonly environment = inject(EnvironmentInjector);
   protected readonly doneSection = inject(DoneSectionPreference);
+  protected readonly groupByList = inject(GroupByListPreference);
   protected readonly addOrder = inject(AddItemOrderPreference);
 
   private readonly run = this.repositories.run(this.runId);
@@ -188,7 +190,12 @@ export class RunPage {
       composition.status === 'ready'
         ? composition.value.list(id)?.title
         : undefined;
-    const layout = layoutRun(items.value, listTitle, this.doneSection.on());
+    const layout = layoutRun(
+      items.value,
+      listTitle,
+      this.doneSection.on(),
+      this.groupByList.on(),
+    );
     const { done, total } = layout.progress;
     return {
       kind: 'ready' as const,

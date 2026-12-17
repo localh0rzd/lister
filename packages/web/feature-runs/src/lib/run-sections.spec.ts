@@ -37,6 +37,37 @@ describe('layoutRun', () => {
     expect(layout.sections[2].rows[0].alsoFrom).toEqual(['Camping']);
   });
 
+  it('keeps every item in one section without a header or "Also from" when not grouped (D33)', () => {
+    const layout = layoutRun(
+      [
+        item('Tent', ['camp']),
+        item('Milk', []),
+        item('Lamp', ['basic', 'camp'], 'checked'),
+      ],
+      listTitle,
+      false,
+      false,
+    );
+    expect(shape(layout)).toEqual({
+      sections: [[null, ['Tent', 'Milk', 'Lamp']]],
+      done: [],
+    });
+    expect(layout.sections[0].rows[2].alsoFrom).toEqual([]);
+  });
+
+  it('still moves checked items into "Done" when not grouped', () => {
+    const layout = layoutRun(
+      [item('Tent', ['camp'], 'checked'), item('Lamp', ['basic'])],
+      listTitle,
+      true,
+      false,
+    );
+    expect(shape(layout)).toEqual({
+      sections: [[null, ['Lamp']]],
+      done: ['Tent'],
+    });
+  });
+
   it('has no header when every item was typed in', () => {
     expect(shape(layoutRun([item('Milk', [])], listTitle, false))).toEqual({
       sections: [[null, ['Milk']]],

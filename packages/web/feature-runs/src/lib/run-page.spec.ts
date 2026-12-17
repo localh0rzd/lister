@@ -31,6 +31,7 @@ import { Notifier } from '@lister/web/util-notify';
 import { Observable, Subject, of } from 'rxjs';
 import type { ItemDialogData } from '@lister/web/ui';
 import { DoneSectionPreference } from './done-section-preference';
+import { GroupByListPreference } from './group-by-list-preference';
 import { RunPage } from './run-page';
 
 const SPACE = newId();
@@ -119,6 +120,7 @@ async function render(doneSection = false, waitUntilReady = true) {
     ],
   });
   TestBed.inject(DoneSectionPreference).on.set(doneSection);
+  TestBed.inject(GroupByListPreference).on.set(true);
   const navigate = vi
     .spyOn(TestBed.inject(Router), 'navigate')
     .mockResolvedValue(true);
@@ -373,6 +375,34 @@ describe('RunPage', () => {
         { title: 'Done', items: ['Tent'] },
       ]),
     );
+  });
+
+  it('shows one plain list without list headers or "Also from" while "Group by list" is off (D33)', async () => {
+    await db.runItems.bulkPut([
+      runItem('Tent', 'a0', { sources: [camping.id] }),
+      runItem('Headlamp', 'a1', { sources: [camping.id, basics.id] }),
+      runItem('Socks', 'a2', { sources: [basics.id] }),
+      runItem('Milk', 'a3'),
+    ]);
+    const page = await render();
+    await page.settle(() => expect(page.sections()).toHaveLength(3));
+    const toggle = [
+      ...page.element.querySelectorAll<HTMLButtonElement>(
+        'button[role="switch"]',
+      ),
+    ].find((b) =>
+      b.closest('mat-slide-toggle')?.textContent?.includes('Group by list'),
+    );
+    expect(toggle?.getAttribute('aria-checked')).toBe('true');
+    toggle?.click();
+
+    await page.settle(() =>
+      expect(page.sections()).toEqual([
+        { title: null, items: ['Tent', 'Headlamp', 'Socks', 'Milk'] },
+      ]),
+    );
+    expect(page.element.textContent).not.toContain('Also from');
+    expect(TestBed.inject(GroupByListPreference).on()).toBe(false);
   });
 
   it('checks and unchecks an item by setting its state', async () => {

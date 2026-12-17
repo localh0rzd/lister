@@ -86,12 +86,18 @@
       <span class="hint">{{ v.progress }}</span>
     </div>
 
-    <mat-slide-toggle
-      class="done-toggle"
-      [checked]="doneSection.on()"
-      (change)="doneSection.set($event.checked)"
-      >Move checked items to “Done”</mat-slide-toggle
-    >
+    <div class="view-toggles">
+      <mat-slide-toggle
+        [checked]="groupByList.on()"
+        (change)="groupByList.set($event.checked)"
+        >Group by list</mat-slide-toggle
+      >
+      <mat-slide-toggle
+        [checked]="doneSection.on()"
+        (change)="doneSection.set($event.checked)"
+        >Move checked items to “Done”</mat-slide-toggle
+      >
+    </div>
   } @else {
     <p class="hint">No items yet. Type them below, or add a list.</p>
   }

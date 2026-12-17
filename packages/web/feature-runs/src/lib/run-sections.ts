@@ -27,23 +27,28 @@ export interface RunLayout {
 /**
  * Groups a run's items (in position order) by the list they came from, the first source of
  * each deciding (design §3); sections follow their first item. With `doneSection` on, checked
- * and skipped items move into `done` instead (D12).
+ * and skipped items move into `done` instead (D12). With `grouped` off, every item stays in
+ * one section without a header and without "Also from" (D33).
  */
 export function layoutRun(
   items: readonly RunItem[],
   listTitle: (listId: Id) => string | undefined,
   doneSection: boolean,
+  grouped = true,
 ): RunLayout {
   const title = (id: Id) => listTitle(id) ?? 'Deleted list';
   const sections = new Map<string, RunSection>();
   const done: RunRow[] = [];
   for (const item of items) {
-    const row: RunRow = { item, alsoFrom: item.sources.slice(1).map(title) };
+    const row: RunRow = {
+      item,
+      alsoFrom: grouped ? item.sources.slice(1).map(title) : [],
+    };
     if (doneSection && item.state !== 'unchecked') {
       done.push(row);
       continue;
     }
-    const listId = item.sources[0] ?? null;
+    const listId = grouped ? (item.sources[0] ?? null) : null;
     const key = listId ?? 'here';
     let section = sections.get(key);
     if (!section) {

@@ -34,8 +34,10 @@
   margin: 12px 0 8px;
 }
 
-.done-toggle {
-  display: block;
+.view-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
   margin-bottom: 8px;
 }
 
