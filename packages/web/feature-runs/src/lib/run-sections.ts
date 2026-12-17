@@ -1,4 +1,4 @@
-import type { Id, RunItem } from '@lister/shared/domain';
+import { compareTitles, type Id, type RunItem } from '@lister/shared/domain';
 
 /** One item as the run page shows it. */
 export interface RunRow {
@@ -28,7 +28,7 @@ export interface RunLayout {
  * Groups a run's items (in position order) by the list they came from, the first source of
  * each deciding (design §3); sections follow their first item. With `doneSection` on, checked
  * and skipped items move into `done` instead (D12). With `grouped` off, every item stays in
- * one section without a header and without "Also from" (D33).
+ * one section without a header and without "Also from", and items are in title order (D33).
  */
 export function layoutRun(
   items: readonly RunItem[],
@@ -63,6 +63,12 @@ export function layoutRun(
     section.rows.push(row);
   }
   const list = [...sections.values()];
+  if (!grouped) {
+    const byTitle = (a: RunRow, b: RunRow) =>
+      compareTitles(a.item.title, b.item.title);
+    for (const section of list) section.rows.sort(byTitle);
+    done.sort(byTitle);
+  }
   if (list.length === 1 && list[0].listId === null) list[0].title = null;
   return {
     sections: list,

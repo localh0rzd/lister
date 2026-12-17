@@ -37,34 +37,54 @@ describe('layoutRun', () => {
     expect(layout.sections[2].rows[0].alsoFrom).toEqual(['Camping']);
   });
 
-  it('keeps every item in one section without a header or "Also from" when not grouped (D33)', () => {
+  it('puts every item in one section in title order, without a header or "Also from", when not grouped (D33)', () => {
     const layout = layoutRun(
       [
         item('Tent', ['camp']),
-        item('Milk', []),
+        item('milk', []),
         item('Lamp', ['basic', 'camp'], 'checked'),
+        item('Item 10', []),
+        item('Item 9', ['camp']),
       ],
       listTitle,
       false,
       false,
     );
     expect(shape(layout)).toEqual({
-      sections: [[null, ['Tent', 'Milk', 'Lamp']]],
+      sections: [[null, ['Item 9', 'Item 10', 'Lamp', 'milk', 'Tent']]],
       done: [],
     });
     expect(layout.sections[0].rows[2].alsoFrom).toEqual([]);
   });
 
-  it('still moves checked items into "Done" when not grouped', () => {
+  it('keeps position order for equal titles when not grouped', () => {
     const layout = layoutRun(
-      [item('Tent', ['camp'], 'checked'), item('Lamp', ['basic'])],
+      [
+        makeRunItem({ id: 'b', runId: 'r', title: 'Sock', sources: [] }),
+        makeRunItem({ id: 'a', runId: 'r', title: 'sock', sources: [] }),
+      ],
+      listTitle,
+      false,
+      false,
+    );
+    expect(layout.sections[0].rows.map((r) => r.item.id)).toEqual(['b', 'a']);
+  });
+
+  it('still moves checked items into "Done", both in title order, when not grouped', () => {
+    const layout = layoutRun(
+      [
+        item('Tent', ['camp'], 'checked'),
+        item('Lamp', ['basic']),
+        item('Axe', [], 'skipped'),
+        item('Cup', ['camp']),
+      ],
       listTitle,
       true,
       false,
     );
     expect(shape(layout)).toEqual({
-      sections: [[null, ['Lamp']]],
-      done: ['Tent'],
+      sections: [[null, ['Cup', 'Lamp']]],
+      done: ['Axe', 'Tent'],
     });
   });
 

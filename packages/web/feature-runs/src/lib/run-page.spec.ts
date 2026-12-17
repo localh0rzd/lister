@@ -377,7 +377,7 @@ describe('RunPage', () => {
     );
   });
 
-  it('shows one plain list without list headers or "Also from" while "Group by list" is off (D33)', async () => {
+  it('shows one plain list in title order, without list headers or "Also from", while "Group by list" is off (D33)', async () => {
     await db.runItems.bulkPut([
       runItem('Tent', 'a0', { sources: [camping.id] }),
       runItem('Headlamp', 'a1', { sources: [camping.id, basics.id] }),
@@ -398,7 +398,7 @@ describe('RunPage', () => {
 
     await page.settle(() =>
       expect(page.sections()).toEqual([
-        { title: null, items: ['Tent', 'Headlamp', 'Socks', 'Milk'] },
+        { title: null, items: ['Headlamp', 'Milk', 'Socks', 'Tent'] },
       ]),
     );
     expect(page.element.textContent).not.toContain('Also from');
